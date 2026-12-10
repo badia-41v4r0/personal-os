@@ -61,7 +61,7 @@ def _audit(db: Session, p: Principal, action: str, target: str, **detail) -> Non
 
 
 @router.get("")
-async def get_estado(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+async def get_estado(p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     try:
         e = await hostagent.call("/v1/maquinas", timeout=60)
     except HTTPException as ex:
@@ -70,14 +70,14 @@ async def get_estado(p: Principal = Depends(current_principal), db: Session = De
 
 
 @router.post("")
-async def preparar(body: PrepararIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def preparar(body: PrepararIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = await hostagent.call("/v1/maquinas", method="POST", json=body.model_dump(), timeout=360)
     _audit(db, p, "preparar", r["id"], vbox=body.vbox, hecho=r.get("hecho"))
     return r
 
 
 @router.post("/{mid}/probar")
-async def probar(mid: str, body: ProbarIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def probar(mid: str, body: ProbarIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _id(mid)
     r = await hostagent.call(f"/v1/maquinas/{mid}/probar", method="POST", json=body.model_dump(), timeout=90)
     _audit(db, p, "probar", mid, ok=r.get("ok"))
@@ -85,7 +85,7 @@ async def probar(mid: str, body: ProbarIn, p: Principal = Depends(require_admin)
 
 
 @router.patch("/{mid}")
-async def cambiar(mid: str, body: CambiosIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def cambiar(mid: str, body: CambiosIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _id(mid)
     if body.agentes is not None:
         validos = {a["id"] for a in agentes_con_ordenador(db)}
@@ -99,7 +99,7 @@ async def cambiar(mid: str, body: CambiosIn, p: Principal = Depends(require_admi
 
 
 @router.delete("/{mid}")
-async def quitar(mid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def quitar(mid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _id(mid)
     r = await hostagent.call(f"/v1/maquinas/{mid}", method="DELETE", timeout=60)
     _audit(db, p, "quitar", mid)
@@ -107,7 +107,7 @@ async def quitar(mid: str, p: Principal = Depends(require_admin), db: Session = 
 
 
 @router.post("/{mid}/accion")
-async def accion(mid: str, body: AccionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def accion(mid: str, body: AccionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _id(mid)
     r = await hostagent.call(f"/v1/maquinas/{mid}/accion", method="POST", json=body.model_dump(), timeout=120)
     _audit(db, p, body.que, mid)

@@ -75,7 +75,7 @@ def create_session(db: Session, body: CreateIn, actor: str) -> ChatSession:
 
 
 @router.post("")
-def create(body: CreateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create(body: CreateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return _sess(create_session(db, body, p.name))
 
 
@@ -87,14 +87,14 @@ def _get(db: Session, sid: str, kinds: tuple[str, ...] = ("independent",)) -> Ch
 
 
 @router.get("/{sid}")
-def get(sid: str, db: Session = Depends(get_db)):
+def get(sid: str, db: Session = Depends(get_db, scope="function")):
     if sid == "main":
         raise HTTPException(404, "Usa /sessions/main/messages")
     return _sess(_get(db, sid))
 
 
 @router.get("/{sid}/messages")
-def messages(sid: str, db: Session = Depends(get_db)):
+def messages(sid: str, db: Session = Depends(get_db, scope="function")):
     _get(db, sid)
     rows = db.scalars(select(Message).where(Message.session_id == sid).order_by(Message.id))
     return [{"id": m.id, "role": m.role, "channel": m.channel, "content": m.content, "run_id": m.run_id,
@@ -126,7 +126,7 @@ def _prompt_with_files(sid: str, text: str, names: list[str]) -> str:
 
 
 @router.post("/{sid}/messages")
-async def send(sid: str, body: SendIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def send(sid: str, body: SendIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     s = _get(db, sid)
     if s.status == "archived":
         raise HTTPException(409, "Sesión archivada")
@@ -208,7 +208,8 @@ async def _run(sid: str, run_id: str, text: str) -> None:
             vc = perms.get("vc") or {}
             if vc.get("enabled"):
                 payload["vc"] = {"enabled": True, "profile": vc.get("profile", "terminal"), "vc_id": vc.get("vc_id"),
-                                 "owner": vc.get("owner") or s.agent_id or "sesion", "docs": vc.get("docs") or []}
+                                 "owner": vc.get("owner") or s.agent_id or "sesion", "docs": vc.get("docs") or [],
+                                 "cuentas": vc.get("cuentas")}
                 fijo = _assigned_vc(db, s.agent_id)
                 if fijo:  # el agente tiene un ordenador asignado (p. ej. Canvas): siempre ese
                     payload["vc"] |= {"profile": fijo.profile, "vc_id": fijo.id}
@@ -395,7 +396,7 @@ class PatchIn(BaseModel):
 
 
 @router.patch("/{sid}")
-def patch(sid: str, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def patch(sid: str, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     s = _get(db, sid)
     if body.name is not None:
         s.name = body.name
@@ -428,7 +429,7 @@ def _safe(sid: str, rel: str):
 
 
 @router.get("/{sid}/files")
-def files(sid: str, path: str = "", db: Session = Depends(get_db)):
+def files(sid: str, path: str = "", db: Session = Depends(get_db, scope="function")):
     _get(db, sid)
     root, d = _safe(sid, path)
     if not d.is_dir():
@@ -470,7 +471,7 @@ async def guardar_adjunto(sid: str, request: Request, name: str, actor: str, kin
 
 
 @router.get("/{sid}/download")
-def download(sid: str, path: str, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def download(sid: str, path: str, p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     from fastapi.responses import FileResponse
     _get(db, sid)
     _, f = _safe(sid, path)

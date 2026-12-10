@@ -24,7 +24,8 @@ EGRESS_PROFILES = {"canvas", "aplicaciones"}  # sin red propia: solo su proxy
 # Aplicaciones (candidaturas): el proxy solo deja los dominios de esa solicitud, y el agente no tiene ni terminal, ni
 # ratón, ni teclado: solo operaciones de formulario cerradas. El botón de enviar lo pulsa el Host Agent, y solo cuando
 # el backend lo pide tras la aprobación del usuario (y si el formulario sigue como lo aprobó).
-APLICACIONES_OPS = {"info", "screenshot", "open_url", "page_text", "scroll", "form_fields", "form_fill", "form_attach"}
+APLICACIONES_OPS = {"info", "screenshot", "open_url", "page_text", "scroll", "form_fields", "form_fill", "form_attach",
+                    "form_click", "form_credentials"}
 DOMINIO_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 MAX_DOMINIOS = 40
 HOME = "/home/vc"
@@ -241,7 +242,10 @@ def browser_cmd(op: str, arg: str = "") -> list[str]:
 FORM_PY = r'''
 import json, sys
 from playwright.sync_api import sync_playwright
-op, arg = sys.argv[1], json.loads(sys.argv[2] if len(sys.argv) > 2 else "{}")
+# Los datos van por argv o, si es «-», por la entrada estándar (la contraseña de un portal no debe verse en `ps`)
+op, raw = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "{}")
+arg = json.loads(sys.stdin.read() if raw == "-" else raw)
+PASOS = "/home/vc/.jarvis-pasos.json"
 MARCAR = """
 (() => {
   const vis = e => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e);
@@ -259,7 +263,8 @@ MARCAR = """
     if (!e.dataset.jref) e.dataset.jref = boton ? 'b' + (++b) : 'f' + (++f);
     if (boton) { botones.push({ref: e.dataset.jref, texto: (e.innerText || e.value || '').trim().slice(0, 120), tipo: t}); continue; }
     const c = {ref: e.dataset.jref, tag: e.tagName.toLowerCase(), tipo: t, nombre: e.name || '', etiqueta: lab(e).slice(0, 200),
-               obligatorio: e.required, valor: t === 'checkbox' || t === 'radio' ? e.checked : t === 'file' ? [...(e.files || [])].map(x => x.name) : e.value};
+               obligatorio: e.required, valor: t === 'checkbox' || t === 'radio' ? e.checked : t === 'file' ? [...(e.files || [])].map(x => x.name)
+                 : t === 'password' ? (e.value ? '********' : '') : e.value};
     if (e.tagName === 'SELECT') c.opciones = [...e.options].slice(0, 200).map(o => o.text.trim());
     campos.push(c);
   }
@@ -305,6 +310,34 @@ with sync_playwright() as p:
             print(json.dumps({"error": "Esa referencia no es un campo de archivo"})); sys.exit(0)
         loc(c["ref"]).set_input_files(arg["ruta"], timeout=10000)
         print(json.dumps({"adjuntado": c["ref"], **pg.evaluate(MARCAR)}, ensure_ascii=False)); sys.exit(0)
+    if op == "pasos":
+        try:
+            print(open(PASOS, encoding="utf-8").read() or "[]")
+        except OSError:
+            print("[]")
+        sys.exit(0)
+    if op == "click":
+        b = botones.get(arg.get("ref", ""))
+        if b is None or b["texto"] != arg.get("texto"):
+            print(json.dumps({"error": "Ese botón ya no está o ha cambiado"})); sys.exit(0)
+        # Lo que había en la página antes de avanzar (el portal lo guarda como borrador): el usuario lo verá al revisar
+        try:
+            pasos = json.load(open(PASOS, encoding="utf-8"))
+        except (OSError, ValueError):
+            pasos = []
+        pasos.append({"url": pg.url, "titulo": pg.title(), "boton": b["texto"],
+                      "campos": [{"etiqueta": c["etiqueta"] or c["nombre"] or c["ref"], "valor": c["valor"]}
+                                 for c in estado["campos"] if c["valor"] not in ("", False, [], None)][:80]})
+        with open(PASOS, "w", encoding="utf-8") as f:
+            json.dump(pasos[-30:], f, ensure_ascii=False)
+        loc(b["ref"]).click(timeout=10000)
+        try:
+            pg.wait_for_load_state("networkidle", timeout=15000)
+        except Exception:
+            pass
+        pages = [x for x in ctx.pages if not x.url.startswith("devtools://")]
+        pg = pages[-1] if pages else pg
+        print(json.dumps({"pulsado": b["texto"], **pg.evaluate(MARCAR)}, ensure_ascii=False)); sys.exit(0)
     if op == "submit":
         esperado = arg.get("esperado") or {}
         distintos = [ref for ref, v in esperado.items() if ref not in campos or campos[ref]["valor"] != v]
@@ -320,16 +353,17 @@ with sync_playwright() as p:
         print(json.dumps({"enviado": True, "url_antes": antes, "url": pg.url, "titulo": pg.title(), "texto": texto}, ensure_ascii=False)); sys.exit(0)
     print(json.dumps({"error": "Operación no válida"}))
 '''
-FORM_OPS = {"fields", "fill", "attach", "submit"}
+FORM_OPS = {"fields", "fill", "attach", "submit", "click", "pasos"}
 
 
-def form_cmd(op: str, arg: dict | None = None) -> list[str]:
+def form_cmd(op: str, arg: dict | None = None, stdin: bool = False) -> list[str]:
+    """Con `stdin`, los datos no van en la orden: se pasan por la entrada estándar (`form_stdin`)."""
     if op not in FORM_OPS:
         raise ValueError("Operación no válida")
     data = json.dumps(arg or {}, ensure_ascii=False)
     if len(data) > 100_000:
         raise ValueError("Datos demasiado largos")
-    return ["python3", "-c", FORM_PY, op, data]
+    return ["python3", "-c", FORM_PY, op, "-" if stdin else data]
 
 
 def docker(*args: str, timeout: int = TIMEOUT, input: bytes | None = None) -> subprocess.CompletedProcess:

@@ -44,6 +44,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"valores": {"type": "object"}}, "required": ["valores"]}},
     {"name": "vc_form_attach", "description": "Adjunta un documento de la solicitud (por su huella SHA-256) a un campo de archivo.",
      "inputSchema": {"type": "object", "properties": {"ref": {"type": "string"}, "documento": {"type": "string"}}, "required": ["ref", "documento"]}},
+    {"name": "vc_form_click", "description": "Pulsa un botón (b1…) para avanzar en un formulario de varias páginas: Siguiente, Continuar, Crear cuenta, Iniciar sesión… Los de enviar o confirmar no se pueden pulsar. Devuelve los campos de la página nueva.",
+     "inputSchema": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}},
+    {"name": "vc_form_credentials", "description": "Rellena el email y la contraseña de la cuenta del usuario en este portal (la crea si no existe). No ves la contraseña: indica los campos y el sistema la escribe.",
+     "inputSchema": {"type": "object", "properties": {"email": {"type": "string", "description": "referencia del campo del email (si lo hay)"},
+                     "password": {"type": "array", "items": {"type": "string"}, "description": "referencias de los campos de contraseña (y su confirmación)"}},
+                     "required": ["password"]}},
     {"name": "vc_destroy", "description": "Elimina tu ordenador virtual cuando hayas terminado.",
      "inputSchema": {"type": "object", "properties": {}}},
 

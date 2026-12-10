@@ -233,13 +233,13 @@ def _ser_sub(s: PushSubscription) -> dict:
 
 
 @router.get("/notifications")
-def listar(limit: int = 100, db: Session = Depends(get_db)):
+def listar(limit: int = 100, db: Session = Depends(get_db, scope="function")):
     rows = db.scalars(select(Notification).order_by(Notification.id.desc()).limit(min(max(limit, 1), 500)))
     return [_ser(n) for n in rows]
 
 
 @router.get("/notifications/count")
-def contar(db: Session = Depends(get_db)):
+def contar(db: Session = Depends(get_db, scope="function")):
     """Para la campana: avisos sin leer y lo que espera tu decisión (acciones y solicitudes de permisos)."""
     from ..approvals import requests_
     from ..models import Action
@@ -253,13 +253,13 @@ def contar(db: Session = Depends(get_db)):
 
 
 @router.post("/notifications/read-all", dependencies=[Depends(require_admin)])
-def leer_todas(db: Session = Depends(get_db)):
+def leer_todas(db: Session = Depends(get_db, scope="function")):
     db.execute(update(Notification).where(Notification.read_at.is_(None)).values(read_at=utcnow()))
     return {"ok": True}
 
 
 @router.post("/notifications/{nid}/read", dependencies=[Depends(require_admin)])
-def leer(nid: int, db: Session = Depends(get_db)):
+def leer(nid: int, db: Session = Depends(get_db, scope="function")):
     n = db.get(Notification, nid)
     if n is None:
         raise HTTPException(404, "Aviso no encontrado")
@@ -285,13 +285,13 @@ def _endpoint_ok(url: str) -> bool:
 
 
 @router.get("/push/config")
-def push_config(db: Session = Depends(get_db)):
+def push_config(db: Session = Depends(get_db, scope="function")):
     subs = db.scalars(select(PushSubscription).order_by(PushSubscription.id))
     return {"public_key": public_key(), "subscriptions": [_ser_sub(s) for s in subs]}
 
 
 @router.post("/push/subscriptions")
-def suscribir(body: SubscriptionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def suscribir(body: SubscriptionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if not _endpoint_ok(body.endpoint):
         raise HTTPException(422, "Servicio de push no admitido")
     s = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint))
@@ -309,7 +309,7 @@ def suscribir(body: SubscriptionIn, p: Principal = Depends(require_admin), db: S
 
 
 @router.delete("/push/subscriptions/{sid}")
-def desuscribir(sid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def desuscribir(sid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     s = db.get(PushSubscription, sid)
     if s is None:
         raise HTTPException(404, "Dispositivo no encontrado")

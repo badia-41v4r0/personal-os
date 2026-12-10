@@ -18,6 +18,7 @@ DOCS: dict[str, str] = {
     "agentes": "control-center/docs/agentes.md",
     "candidaturas": "control-center/docs/candidaturas.md",
     "checkin": "control-center/docs/checkin.md",
+    "compras": "control-center/docs/compras.md",
     "constructor": "control-center/docs/constructor.md",
     "educacion": "control-center/docs/educacion.md",
     "google": "control-center/docs/google.md",

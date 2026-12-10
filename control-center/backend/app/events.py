@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import event as sa_event, select, text
 from sqlalchemy.orm import Session
 
 from .db import session_scope, utcnow
@@ -88,15 +88,35 @@ def _hash(prev: str, ts: datetime, actor: str, action: str, target: str, outcome
 
 def audit(db: Session, actor: str, action: str, target: str = "", outcome: str = "ok", ip: str = "",
           actor_type: str = "user", run_id: str = "", action_id: str = "", **detail) -> None:
-    """Cada fila encadena la huella de la anterior: cambiar o borrar una rompe la cadena (verify_chain)."""
+    """Cada fila encadena la huella de la anterior: cambiar o borrar una rompe la cadena (verify_chain).
+
+    La fila se escribe al confirmar la transacción (`_escribir_auditoria`), no aquí: el candado que ordena la cadena
+    solo se tiene durante el commit. Si se cogiera aquí, una petición síncrona lo retendría hasta que el bucle de
+    asyncio cerrara su sesión, y una tarea del bucle que auditara entretanto lo bloquearía para siempre (27/11/2026)."""
+    db.info.setdefault("_auditoria", []).append(
+        dict(ts=utcnow(), actor=actor, action=action, target=target[:255], outcome=outcome, ip=ip, detail=detail,
+             actor_type=actor_type, run_id=run_id, action_id=action_id))
+    db.flush()  # como antes: quien audita puede contar con que lo anterior ya tiene id
+
+
+@sa_event.listens_for(Session, "before_commit")
+def _escribir_auditoria(db: Session) -> None:
+    pendientes = db.info.pop("_auditoria", None)
+    if not pendientes:
+        return
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(7283401)"))  # dos auditorías a la vez no bifurcan la cadena
     prev = db.scalar(select(AuditLog.hash).order_by(AuditLog.id.desc()).limit(1)) or ""
-    ts, target = utcnow(), target[:255]
-    db.add(AuditLog(ts=ts, actor=actor, action=action, target=target, outcome=outcome, ip=ip, detail=detail,
-                    actor_type=actor_type, run_id=run_id, action_id=action_id, prev_hash=prev,
-                    hash=_hash(prev, ts, actor, action, target, outcome, detail)))
+    for a in pendientes:
+        h = _hash(prev, a["ts"], a["actor"], a["action"], a["target"], a["outcome"], a["detail"])
+        db.add(AuditLog(**a, prev_hash=prev, hash=h))
+        prev = h
     db.flush()
+
+
+@sa_event.listens_for(Session, "after_rollback")
+def _descartar_auditoria(db: Session) -> None:
+    db.info.pop("_auditoria", None)
 
 
 def verify_chain(db: Session) -> dict:

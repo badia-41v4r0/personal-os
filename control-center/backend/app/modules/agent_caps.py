@@ -518,6 +518,110 @@ def ocio_update(p: dict, db: Session) -> dict:
     return {"id": i.id, "titulo": i.title, "antes": ocio.update(db, i, cambios, "agente")}
 
 
+def _compras_carpeta(db: Session, p: dict, crear: bool = False) -> tuple[int, list[int]]:
+    """Carpeta por `carpeta_id` o por `carpeta` («Ropa / Gym»). Con crear, crea lo que falte. Devuelve (id, creadas)."""
+    from . import compras
+    from ..models import ShopFolder
+    if p.get("carpeta_id"):
+        f = db.get(ShopFolder, int(p["carpeta_id"]))
+        if f is None:
+            raise ValueError("No existe esa carpeta: mira los id en compras.list")
+        return f.id, []
+    partes = [x.strip() for x in re.split(r"\s*(?:/|>|→)\s*", _safe_line(p.get("carpeta", ""))) if x.strip()]
+    if not partes:
+        raise ValueError("Di en qué carpeta (carpeta: «Ropa / Gym») o su carpeta_id")
+    padre, creadas = None, []
+    for n, nombre in enumerate(partes):
+        q = select(ShopFolder).where(ShopFolder.parent_id.is_(None) if padre is None else ShopFolder.parent_id == padre)
+        hit = next((f for f in db.scalars(q) if f.name.lower() == nombre.lower()), None)
+        if hit is None:
+            if not crear:
+                raise ValueError(f"No existe la carpeta «{' / '.join(partes[:n + 1])}». Pregunta al usuario si la creas "
+                                 "(repite con crear_carpeta: true) o si va en otra")
+            hit = compras.create_folder(db, nombre=nombre, padre_id=padre, actor="agente")
+            creadas.append(hit.id)
+        padre = hit.id
+    return padre, creadas
+
+
+def compras_add(p: dict, db: Session) -> dict:
+    from . import compras, compras_enlace
+    fid, creadas = _compras_carpeta(db, p, bool(p.get("crear_carpeta")))
+    campos = {k: p[k] for k in ("enlace", "tienda", "precio", "moneda", "cantidad", "variante", "prioridad", "nota") if p.get(k) not in (None, "")}
+    nombre = _safe_line(p.get("nombre", ""))
+    if campos.get("enlace"):
+        try:  # lo que falte, de la página de la tienda (si deja leerla)
+            d = compras_enlace.preview(compras._url(campos["enlace"]))
+            nombre = nombre or d["nombre"]
+            if "precio" not in campos and d["precio"] is not None:
+                campos |= {"precio": d["precio"], "moneda": campos.get("moneda") or d["moneda"] or "EUR"}
+            campos.setdefault("tienda", d["tienda"])
+            if d["imagen"]:
+                campos["imagen"] = d["imagen"]
+        except (compras_enlace.EnlaceError, ValueError):
+            pass
+    if not nombre:
+        raise ValueError("Falta el nombre")
+    i = compras.create_item(db, carpeta_id=fid, nombre=nombre, actor="agente", **campos)
+    v = compras.item_view(i)
+    return {"id": i.id, "carpeta_id": fid, "carpetas_creadas": creadas,
+            **{k: v[k] for k in ("nombre", "precio", "moneda", "cantidad", "tienda", "prioridad")}}
+
+
+def compras_add_undo(r: dict, db: Session) -> dict:
+    from ..models import ShopFolder, ShopItem
+    x = db.get(ShopItem, r["id"])
+    if x is not None:
+        db.delete(x)
+        db.flush()
+    for fid in reversed(r.get("carpetas_creadas") or []):
+        f = db.get(ShopFolder, fid)
+        if f is not None and not db.scalar(select(ShopItem.id).where(ShopItem.folder_id == fid).limit(1)) \
+                and not db.scalar(select(ShopFolder.id).where(ShopFolder.parent_id == fid).limit(1)):
+            db.delete(f)
+            db.flush()
+    return {}
+
+
+def compras_update(p: dict, db: Session) -> dict:
+    from . import compras
+    from ..models import ShopItem
+    i = db.get(ShopItem, int(p.get("id") or 0))
+    if i is None:
+        raise ValueError("No la encuentro en Compras: usa el id de compras.list")
+    cambios = {k: p[k] for k in ("nombre", "enlace", "tienda", "precio", "moneda", "cantidad", "variante", "prioridad",
+                                  "estado", "comprado_el", "pagado", "nota") if k in p}
+    if p.get("carpeta") or p.get("carpeta_id"):
+        cambios["carpeta_id"], _ = _compras_carpeta(db, p)
+    if not cambios:
+        raise ValueError("Nada que cambiar")
+    return {"id": i.id, "nombre": i.name, "antes": compras.update_item(db, i, cambios, "agente")}
+
+
+def compras_update_undo(r: dict, db: Session) -> dict:
+    from decimal import Decimal
+    from . import compras
+    from ..models import ShopItem
+    i = db.get(ShopItem, r["id"])
+    if i is not None:
+        for k, v in r["antes"].items():
+            setattr(i, compras.ITEM_FIELDS[k], Decimal(str(v)) if k in ("precio", "pagado") and v is not None else v)
+    return {}
+
+
+def compras_folder_create(p: dict, db: Session) -> dict:
+    from . import compras
+    from ..models import ShopFolder
+    fid, creadas = _compras_carpeta(db, {"carpeta": p.get("carpeta") or p.get("ruta") or ""}, crear=True)
+    if p.get("icono") and creadas:
+        compras.update_folder(db, db.get(ShopFolder, fid), {"icono": p["icono"]}, "agente")
+    return {"id": fid, "carpetas_creadas": creadas}
+
+
+def compras_folder_create_undo(r: dict, db: Session) -> dict:
+    return compras_add_undo({"id": 0, "carpetas_creadas": r.get("carpetas_creadas")}, db)
+
+
 def ocio_update_undo(r: dict, db: Session) -> dict:
     from . import ocio
     from ..models import MediaItem
@@ -692,6 +796,14 @@ for cap in (
                        summary=lambda p: f"Ocio: {p.get('titulo') or p.get('tmdb_id')} ({p.get('estado') or 'pendiente'})"),
     actions.Capability("ocio.update", 1, ocio_update, "Actualizar una peli o serie (estado, nota, capítulo)", inverse=ocio_update_undo,
                        summary=lambda p: f"Ocio {p.get('id') or p.get('titulo')}: " + ", ".join(f"{k} {p[k]}" for k in ("estado", "valoracion", "temporada", "capitulo") if k in p)),
+    actions.Capability("compras.add", 1, compras_add, "Apuntar algo que quiere comprar", inverse=compras_add_undo,
+                       summary=lambda p: f"Compras ({p.get('carpeta') or p.get('carpeta_id')}): {p.get('nombre') or p.get('enlace')}"
+                       + (f", {p['precio']} {p.get('moneda') or 'EUR'}" if p.get("precio") is not None else "")),
+    actions.Capability("compras.update", 1, compras_update, "Cambiar algo de la lista de la compra (precio, estado, carpeta…)",
+                       inverse=compras_update_undo,
+                       summary=lambda p: f"Compras {p.get('id')}: " + ", ".join(f"{k} {p[k]}" for k in ("estado", "precio", "prioridad", "carpeta") if k in p)),
+    actions.Capability("compras.folder.create", 1, compras_folder_create, "Crear una carpeta en Compras", inverse=compras_folder_create_undo,
+                       summary=lambda p: f"Carpeta de compras: {p.get('carpeta') or p.get('ruta')}"),
     actions.Capability("lifestyle.add", 1, lifestyle_add, "Guardar en estilo de vida", summary=lambda p: f"{p.get('tipo')}: {p.get('titulo')}"),
 ):
     actions.register(cap)
@@ -807,6 +919,23 @@ def _ocio_list(args: dict, db: Session):
         raise ValueError("estado no válido")
     # Sin sinopsis: lo justo para saber qué tiene y por dónde va
     return [{k: v for k, v in x.items() if k not in ("sinopsis", "poster", "capitulos_por_temporada", "actualizado")} for x in ocio.listing(db, estado)]
+
+
+@gateway.tool("compras.list")
+def _compras_list(args: dict, db: Session):
+    """Carpetas con sus totales y, si se pide una carpeta (id o ruta) o un estado, sus cosas."""
+    from . import compras
+    estado = args.get("estado") or None
+    if estado not in (None, *compras.STATUSES):
+        raise ValueError("estado no válido")
+    fid = None
+    if args.get("carpeta_id") or args.get("carpeta"):
+        fid, _ = _compras_carpeta(db, args)
+    carpetas = [{k: c[k] for k in ("id", "padre_id", "ruta", "pendientes", "sin_precio", "comprados", "total_pendiente")}
+                for c in compras.folders_view(db)]
+    quitar = ("imagen", "posicion", "creado", "actualizado")
+    cosas = [{k: v for k, v in x.items() if k not in quitar} for x in compras.items_listing(db, fid, estado or ("pendiente" if fid is None else None))]
+    return {"carpetas": carpetas, "cosas": cosas[:300]}
 
 
 @gateway.tool("ocio.search")

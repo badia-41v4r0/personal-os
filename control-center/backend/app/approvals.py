@@ -50,7 +50,7 @@ def _impact(p: dict) -> str:
 
 
 @router.get("/approvals")
-async def approvals(db: Session = Depends(get_db)):
+async def approvals(db: Session = Depends(get_db, scope="function")):
     try:
         pend = await hostagent.call("/v1/proposals", timeout=40)
         error = None
@@ -88,7 +88,7 @@ def _record(db: Session, name: str, action: str, impact: str, status: str, actor
 
 
 @router.post("/approvals/proposals/{name}/approve")
-async def approve(name: str, body: ApproveIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def approve(name: str, body: ApproveIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     pend = {x["nombre"]: x for x in await hostagent.call("/v1/proposals", timeout=40)}
     prop = pend.get(name)
     if prop is None:
@@ -108,7 +108,7 @@ async def approve(name: str, body: ApproveIn, p: Principal = Depends(require_adm
 
 
 @router.post("/approvals/proposals/{name}/reject")
-async def reject(name: str, body: RejectIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def reject(name: str, body: RejectIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     await hostagent.call(f"/v1/proposals/{name}/reject", method="POST", json={"motivo": body.motivo})
     _record(db, name, f"Rechazar «{name}»", body.motivo or "Sin motivo", "rejected", p.name, "Archivada en Propuestas/_archivo")
     events.audit(db, p.name, "approval.reject", target=name)

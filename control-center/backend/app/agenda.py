@@ -161,7 +161,7 @@ class TaskDoneIn(BaseModel):
 
 
 @router.post("/tasks/done")
-def task_done(body: TaskDoneIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def task_done(body: TaskDoneIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Marca o desmarca una tarea. La base manda: Tareas.md se rehace como copia y se pone igual su casilla del Panel."""
     import tareas
     from .models import Task
@@ -186,7 +186,7 @@ class TaskNewIn(BaseModel):
 
 
 @router.post("/tasks")
-def task_new(body: TaskNewIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def task_new(body: TaskNewIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Crea una tarea en la base (Tareas.md se rehace como copia). Es la misma función que usan Jarvis y las rutinas."""
     from .modules import agent_caps
     try:
@@ -214,7 +214,7 @@ def _task_action(fn, payload: dict, db: Session) -> dict:
 
 
 @router.patch("/tasks/{task_id}")
-def task_edit(task_id: int, body: TaskEditIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def task_edit(task_id: int, body: TaskEditIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Cambia texto, fecha y área de una tarea (por su id: dos tareas pueden tener el mismo texto)."""
     from .modules import agent_caps
     r = _task_action(agent_caps.task_edit, {"id": task_id, "nuevo_texto": body.texto, "fecha": body.fecha, "area": body.area}, db)
@@ -224,7 +224,7 @@ def task_edit(task_id: int, body: TaskEditIn, p: Principal = Depends(require_adm
 
 
 @router.delete("/tasks/{task_id}")
-def task_delete(task_id: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def task_delete(task_id: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Quita una tarea de la lista y de Tareas.md (en la base queda marcada como quitada)."""
     from .modules import agent_caps
     r = _task_action(agent_caps.task_delete, {"id": task_id}, db)

@@ -80,9 +80,11 @@ Banking tenga en tu país. Se configura en **Finanzas → Importar y ajustes →
 Cada cuenta en euros tiene su cuenta en Finanzas. Lo que ya entró por extracto no se duplica (se reconoce por importe y
 fecha), y los comercios se reconocen con el nombre que ya conocía. Las cuentas en otras divisas siguen por CSV.
 
-**Carrera.** Candidaturas, ofertas del radar (lee las alertas de empleo de tu correo y las puntúa con tus reglas) y
-solicitudes con agente: rellena el formulario en un navegador aislado y **tú apruebas el envío** viendo exactamente
-lo que se mandará.
+**Carrera.** Candidaturas, ofertas del radar (lee las alertas de empleo de tu correo y los tableros de las empresas que
+elijas, y las puntúa con tus reglas) y solicitudes con agente: busca el formulario en la web de la empresa, lo rellena
+en un navegador aislado y **tú apruebas el envío** viendo exactamente lo que se mandará. Puedes pedir varias: se
+preparan en cola. Con tu **CV maestro** revisado, cada oferta tiene su CV y su carta a medida, que apruebas antes; un
+verificador marca en rojo todo lo que no salga de tu CV maestro. Detalles en `control-center/docs/candidaturas.md`.
 
 **Proyectos.** Tus repos de GitHub: commits, PRs e issues. El programador trabaja en una copia, solo en la rama
 `staging`, sin red salvo los registros de paquetes, y nunca hace push: lo sube tu PC y abre un PR.

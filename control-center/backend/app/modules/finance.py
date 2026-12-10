@@ -497,12 +497,12 @@ def _entry(db: Session, e: JournalEntry) -> dict:
 
 
 @router.get("/accounts")
-def get_accounts(db: Session = Depends(get_db)):
+def get_accounts(db: Session = Depends(get_db, scope="function")):
     return _accounts_view(db)
 
 
 @router.post("/accounts")
-def create_account(body: AccountIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create_account(body: AccountIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if db.scalar(select(LedgerAccount).where(LedgerAccount.name == body.name)):
         raise HTTPException(409, "Ya existe esa cuenta")
     a = LedgerAccount(name=body.name, kind=body.kind, currency=body.currency, institution=body.institution)
@@ -513,7 +513,7 @@ def create_account(body: AccountIn, p: Principal = Depends(require_admin), db: S
 
 
 @router.get("/summary")
-def summary(mes: str | None = None, db: Session = Depends(get_db)):
+def summary(mes: str | None = None, db: Session = Depends(get_db, scope="function")):
     mes = mes or date.today().strftime("%Y-%m")
     # La cuenta del día a día es la que más movimientos tiene, no la primera que encuentre
     principal = db.scalars(select(LedgerAccount).join(Posting, Posting.account_id == LedgerAccount.id).where(LedgerAccount.kind == "asset")
@@ -531,12 +531,12 @@ ANALYSIS_PROMPT = ("Haz el análisis general de mis gastos. Lee `finance.overvie
 
 
 @router.get("/overview")
-def overview(año: str | None = None, db: Session = Depends(get_db)):
+def overview(año: str | None = None, db: Session = Depends(get_db, scope="function")):
     return year_overview(db, año or str(date.today().year))
 
 
 @router.get("/analysis")
-def analysis(db: Session = Depends(get_db)):
+def analysis(db: Session = Depends(get_db, scope="function")):
     a = db.scalar(select(FinanceAnalysis).order_by(FinanceAnalysis.id.desc()).limit(1))
     return {"texto": a.content, "fecha": a.created_at.isoformat() + "Z"} if a else {"texto": None, "fecha": None}
 
@@ -548,7 +548,7 @@ async def analysis_run(p: Principal = Depends(require_admin)):
 
 
 @router.get("/entries")
-def entries(limit: int = 100, estado: str | None = None, db: Session = Depends(get_db)):
+def entries(limit: int = 100, estado: str | None = None, db: Session = Depends(get_db, scope="function")):
     q = select(JournalEntry).order_by(JournalEntry.entry_date.desc(), JournalEntry.id.desc()).limit(min(max(limit, 1), 500))
     if estado:
         q = q.where(JournalEntry.status == estado)
@@ -556,7 +556,7 @@ def entries(limit: int = 100, estado: str | None = None, db: Session = Depends(g
 
 
 @router.post("/entries")
-def create_entry(body: EntryIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create_entry(body: EntryIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     lines = [(account(db, x.cuenta).id, x.importe, x.moneda) for x in body.lineas]
     e = post_entry(db, body.fecha, body.descripcion, lines, p.name)
     events.audit(db, p.name, "finance.entry.create", str(e.id))
@@ -564,7 +564,7 @@ def create_entry(body: EntryIn, p: Principal = Depends(require_admin), db: Sessi
 
 
 @router.post("/entries/{eid}/reverse")
-def reverse(eid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def reverse(eid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     e = db.get(JournalEntry, eid)
     if e is None:
         raise HTTPException(404, "Asiento no encontrado")
@@ -579,7 +579,7 @@ def reverse(eid: int, p: Principal = Depends(require_admin), db: Session = Depen
 
 
 @router.post("/entries/{eid}/categorize")
-def categorize_pending(eid: int, body: CategorizeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def categorize_pending(eid: int, body: CategorizeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Revisa un movimiento importado: fija su categoría y lo confirma."""
     e = db.get(JournalEntry, eid)
     if e is None or e.status != "pending":
@@ -599,12 +599,12 @@ def categorize_pending(eid: int, body: CategorizeIn, p: Principal = Depends(requ
 
 
 @router.get("/savings")
-def savings(db: Session = Depends(get_db)):
+def savings(db: Session = Depends(get_db, scope="function")):
     return savings_view(db)
 
 
 @router.post("/value")
-def value(body: ValueIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def value(body: ValueIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = account(db, body.cuenta)
     if a.kind != "asset":
         raise HTTPException(422, "Solo se valora una cuenta de activo")
@@ -614,7 +614,7 @@ def value(body: ValueIn, p: Principal = Depends(require_admin), db: Session = De
 
 
 @router.post("/assertions")
-def assertion(body: AssertionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def assertion(body: AssertionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = account(db, body.cuenta)
     db.add(BalanceAssertion(account_id=a.id, as_of=body.fecha, amount=body.importe, currency=a.currency))
     db.flush()
@@ -623,7 +623,7 @@ def assertion(body: AssertionIn, p: Principal = Depends(require_admin), db: Sess
 
 
 @router.post("/import/preview", dependencies=[Depends(require_admin)])
-def import_preview(body: ImportIn, db: Session = Depends(get_db)):
+def import_preview(body: ImportIn, db: Session = Depends(get_db, scope="function")):
     filas, errores = parse_csv(body.contenido, body.mapa)
     acc = account(db, body.cuenta)
     api = _ya_descargado(db, acc, filas)
@@ -633,7 +633,7 @@ def import_preview(body: ImportIn, db: Session = Depends(get_db)):
 
 
 @router.post("/import")
-def import_apply(body: ImportIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def import_apply(body: ImportIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     filas, errores = parse_csv(body.contenido, body.mapa)
     if errores:
         raise HTTPException(422, f"Hay {len(errores)} líneas con errores: corrígelas antes de importar. {errores[0]}")
@@ -649,13 +649,13 @@ class RevolutIn(BaseModel):
 
 
 @router.post("/import/revolut/preview", dependencies=[Depends(require_admin)])
-def revolut_preview(body: RevolutIn, db: Session = Depends(get_db)):
+def revolut_preview(body: RevolutIn, db: Session = Depends(get_db, scope="function")):
     from . import revolut
     return revolut.preview(db, body.contenido)
 
 
 @router.post("/import/revolut")
-def revolut_import(body: RevolutIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def revolut_import(body: RevolutIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     from . import revolut
     r = revolut.apply(db, body.contenido, body.filename, p.name)
     events.audit(db, p.name, "finance.import.revolut", body.filename, nuevos=r["nuevos"], duplicados=r["duplicados"])
@@ -663,12 +663,12 @@ def revolut_import(body: RevolutIn, p: Principal = Depends(require_admin), db: S
 
 
 @router.get("/rules")
-def rules(db: Session = Depends(get_db)):
+def rules(db: Session = Depends(get_db, scope="function")):
     return [{"id": r.id, "patron": r.pattern, "cuenta": db.get(LedgerAccount, r.account_id).name} for r in db.scalars(select(CategoryRule))]
 
 
 @router.post("/rules")
-def add_rule(body: RuleIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_rule(body: RuleIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = CategoryRule(pattern=body.patron, account_id=account(db, body.cuenta).id)
     db.add(r)
     try:
@@ -680,12 +680,12 @@ def add_rule(body: RuleIn, p: Principal = Depends(require_admin), db: Session = 
 
 
 @router.get("/budgets")
-def get_budgets(mes: str | None = None, db: Session = Depends(get_db)):
+def get_budgets(mes: str | None = None, db: Session = Depends(get_db, scope="function")):
     return budget_status(db, mes or date.today().strftime("%Y-%m"))
 
 
 @router.get("/budgets/plan")
-def get_budget_plan(db: Session = Depends(get_db)):
+def get_budget_plan(db: Session = Depends(get_db, scope="function")):
     return budget_plan(db, date.today().strftime("%Y-%m"))
 
 
@@ -709,7 +709,7 @@ async def ticket(request: Request, name: str, p: Principal = Depends(require_adm
 
 
 @router.post("/budgets")
-def set_budget(body: BudgetIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def set_budget(body: BudgetIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = account(db, body.cuenta)
     b = db.scalar(select(Budget).where(Budget.account_id == a.id, Budget.month == body.mes)) or Budget(account_id=a.id, month=body.mes)
     b.amount = body.importe
@@ -719,7 +719,7 @@ def set_budget(body: BudgetIn, p: Principal = Depends(require_admin), db: Sessio
 
 
 @router.get("/export.beancount")
-def export_beancount(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def export_beancount(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Todo el ledger en texto plano: tus datos no quedan atados a este sistema."""
     from fastapi.responses import PlainTextResponse
     nombre = lambda n: ":".join(x.capitalize() for x in re.sub(r"[^a-z0-9:]", "-", n.lower()).split(":"))  # noqa: E731

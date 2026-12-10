@@ -150,7 +150,7 @@ class SaveIn(BaseModel):
 
 
 @router.put("/file")
-def save_file(body: SaveIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def save_file(body: SaveIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = safe(body.path)
     r = rel(f)
     ok, why = editable(r)

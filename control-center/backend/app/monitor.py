@@ -201,7 +201,7 @@ RANGES = {"1h": timedelta(hours=1), "6h": timedelta(hours=6), "24h": timedelta(h
 
 
 @router.get("/system/metrics/history")
-def history(rng: str = Query("24h", alias="range"), db: Session = Depends(get_db)):
+def history(rng: str = Query("24h", alias="range"), db: Session = Depends(get_db, scope="function")):
     if rng not in RANGES:
         raise HTTPException(422, f"range: {', '.join(RANGES)}")
     since = utcnow() - RANGES[rng]
@@ -223,7 +223,7 @@ def history(rng: str = Query("24h", alias="range"), db: Session = Depends(get_db
 
 
 @router.get("/alerts")
-def alerts(status: str = "open", limit: int = 50, db: Session = Depends(get_db)):
+def alerts(status: str = "open", limit: int = 50, db: Session = Depends(get_db, scope="function")):
     q = select(Alert).order_by(Alert.started_at.desc()).limit(min(max(limit, 1), 200))
     if status != "all":
         q = q.where(Alert.status == status)
@@ -234,7 +234,7 @@ def alerts(status: str = "open", limit: int = 50, db: Session = Depends(get_db))
 
 
 @router.post("/alerts/{aid}/resolve")
-def resolve_alert(aid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def resolve_alert(aid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = db.get(Alert, aid)
     if a is None:
         raise HTTPException(404, "Alerta no encontrada")

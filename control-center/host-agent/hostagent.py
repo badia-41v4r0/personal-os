@@ -63,6 +63,7 @@ import vms
 import maquinas
 import maquinas_admin
 import google_auth
+import portales
 import fcntl
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -872,6 +873,40 @@ def banco_clave(request: Request, app_id: str = Body(...), pem: str = Body(...))
     return {"app_id": app_id, "guardada": True}
 
 
+# ---------- cuentas en portales de empleo (solo el Host Agent conoce las contraseñas) ----------
+
+PORTALES = portales.Almacen(SECRETS)
+
+
+@app.get("/v1/portales", dependencies=[Depends(auth)])
+def portales_lista():
+    return PORTALES.lista()
+
+
+@app.post("/v1/portales/{host}/revelar", dependencies=[Depends(auth)])
+def portales_revelar(host: str, request: Request):
+    """Para entrar a mano: el usuario pide verla en el panel (es la única forma de que salga del Host Agent)."""
+    try:
+        out = PORTALES.revelar(host)
+    except (KeyError, ValueError) as e:
+        _audit(request, "portales.revelar", "error", portal=host[:120])
+        raise HTTPException(404, str(e).strip("'\"")) from None
+    _audit(request, "portales.revelar", "ok", portal=host)
+    return out
+
+
+@app.delete("/v1/portales/{host}", dependencies=[Depends(auth)])
+def portales_olvidar(host: str, request: Request):
+    try:
+        ok = PORTALES.olvidar(host)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    _audit(request, "portales.olvidar", "ok" if ok else "error", portal=host[:120])
+    if not ok:
+        raise HTTPException(404, "No hay cuenta en ese portal")
+    return {"olvidada": host}
+
+
 # ---------- máquinas locales (VirtualBox del usuario), administradas desde el panel ----------
 
 def _maq(request: Request, cap: str, fn, *a, **kw):
@@ -997,6 +1032,7 @@ async def start_gateway(sid: str, cfg: dict, gw_dir: Path, extra: asyncio.Queue)
             audit("autostart")
 
     aplicaciones = cfg["profile"] == "aplicaciones"
+    email_cuentas = (cfg.get("cuentas") or {}).get("email") if aplicaciones else None  # el usuario permite crear cuentas
     red = "solo los dominios de esta solicitud" if aplicaciones else "solo los dominios de su campus" if fixed else False
 
     def after_action() -> dict:
@@ -1006,13 +1042,14 @@ async def start_gateway(sid: str, cfg: dict, gw_dir: Path, extra: asyncio.Queue)
         import base64 as _b64
         return {"png_base64": _b64.b64encode(r.stdout).decode()} if r.returncode == 0 else {"ok": True}
 
-    def form(op: str, arg: dict | None = None) -> dict:
+    def form(op: str, arg: dict | None = None, stdin: bool = False) -> dict:
         try:
-            cmd = vms.form_cmd(op, arg)
+            cmd = vms.form_cmd(op, arg, stdin=stdin)
         except ValueError as e:
             return {"error": str(e)}
         try:
-            r = vms.docker("exec", "-u", "vc", vms.name(state["vc_id"]), *cmd, timeout=90)
+            r = vms.docker("exec", *(["-i"] if stdin else []), "-u", "vc", vms.name(state["vc_id"]), *cmd, timeout=90,
+                           input=json.dumps(arg or {}, ensure_ascii=False).encode() if stdin else None)
         except subprocess.TimeoutExpired:
             return {"error": "El navegador no respondió a tiempo"}
         if r.returncode != 0:
@@ -1132,6 +1169,46 @@ async def start_gateway(sid: str, cfg: dict, gw_dir: Path, extra: asyncio.Queue)
             r = form("fill", {"valores": valores})
             audit(op, campos=len(valores))
             return r
+        if op == "form_click":
+            estado = form("fields")
+            if estado.get("error"):
+                return estado
+            b = next((x for x in estado.get("botones") or [] if x["ref"] == str(a.get("ref", ""))), None)
+            if b is None:
+                return {"error": "Ese botón no está en la página (vuelve a llamar a vc_form_fields)"}
+            motivo = portales.puede_pulsar(b, estado.get("campos") or [], bool(email_cuentas))
+            if motivo:
+                audit(op, "denied", boton=b.get("texto", "")[:80])
+                return {"error": motivo}
+            r = form("click", {"ref": b["ref"], "texto": b["texto"]})
+            audit(op, boton=b.get("texto", "")[:80])
+            return r
+        if op == "form_credentials":
+            if not email_cuentas:
+                audit(op, "denied")
+                return {"error": "El usuario no ha permitido crear cuentas en portales: aborta con candidatura.abortar."}
+            estado = form("fields")
+            if estado.get("error"):
+                return estado
+            email_ref = a.get("email")
+            email_ref = str(email_ref) if email_ref else None
+            pw_refs = [str(x) for x in (a.get("password") or [])] if isinstance(a.get("password"), list) else []
+            motivo = portales.campos_credenciales(estado.get("campos") or [], email_ref, pw_refs)
+            if motivo:
+                return {"error": motivo}
+            from urllib.parse import urlparse as _up
+            try:
+                cuenta, nueva = PORTALES.cuenta(_up(estado.get("url", "")).hostname or "", email_cuentas)
+            except ValueError as e:
+                return {"error": str(e)}
+            valores = {ref: cuenta["password"] for ref in pw_refs} | ({email_ref: cuenta["email"]} if email_ref else {})
+            r = form("fill", {"valores": valores}, stdin=True)  # la contraseña no va en la orden ni vuelve al agente
+            host = _up(estado.get("url", "")).hostname
+            audit(op, portal=host, nueva=nueva)
+            return {"portal": host, "email": cuenta["email"], "cuenta": "nueva" if nueva else "existente",
+                    "rellenados": r.get("rellenados"), "errores": r.get("errores"),
+                    "siguiente": ("Cuenta nueva: pulsa el botón de crear la cuenta (Create Account / Crear cuenta)." if nueva else
+                                  "Ya había cuenta en este portal: pulsa Iniciar sesión (Sign In).")}
         if op == "form_attach":
             sha = str(a.get("documento", ""))
             if sha not in (cfg.get("docs") or []):
@@ -1413,7 +1490,7 @@ def vc_form(vid: str, op: str, request: Request, body: dict = Body(default={})):
     """Solo el backend: leer el formulario y, tras la aprobación del usuario, pulsar el botón de enviar si el
     formulario sigue exactamente como se aprobó (si no, no se pulsa nada)."""
     n = _vc(vid)
-    if op not in ("fields", "submit"):
+    if op not in ("fields", "submit", "pasos"):
         raise HTTPException(404, "Operación desconocida")
     if op == "submit" and (not isinstance(body.get("esperado"), dict) or not str(body.get("boton", "")).startswith("b")):
         raise HTTPException(422, "Falta lo aprobado (campos y botón)")

@@ -118,7 +118,7 @@ LOCALES = {"uni": uni, "tareas": tareas, "trabajo": trabajo, "gym": gym, "vida":
 
 @router.get("")
 async def calendar(desde: str, hasta: str, capas: str = ",".join(CAPAS), canvas: bool = False, refresh: bool = False,
-                   db: Session = Depends(get_db)):
+                   db: Session = Depends(get_db, scope="function")):
     if not (FECHA.match(desde) and FECHA.match(hasta)):
         raise HTTPException(422, "Fechas AAAA-MM-DD")
     ini, fin = date.fromisoformat(desde), date.fromisoformat(hasta)

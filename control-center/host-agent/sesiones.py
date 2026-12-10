@@ -155,7 +155,14 @@ def validate(body: dict) -> dict:
             "vc": {"enabled": vc_on, "profile": vc.get("profile", "terminal"), "vc_id": vc_id,
                    "owner": re.sub(r"[^a-z0-9-]", "", str(vc.get("owner", "")).lower())[:48],
                    # Documentos que puede adjuntar (huellas SHA-256): solo los de esa solicitud
-                   "docs": [d for d in (vc.get("docs") or [])[:5] if re.fullmatch(r"[0-9a-f]{64}", str(d))]} if vc_on else None}
+                   "docs": [d for d in (vc.get("docs") or [])[:5] if re.fullmatch(r"[0-9a-f]{64}", str(d))],
+                   # Si el usuario permite crear cuentas en portales de empleo: el email con el que se crean
+                   "cuentas": _cuentas(vc.get("cuentas"))} if vc_on else None}
+
+
+def _cuentas(c) -> dict | None:
+    email = str((c or {}).get("email", "")) if isinstance(c, dict) else ""
+    return {"email": email} if re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}", email) else None
 
 
 def prepare_dirs(root: Path, sid: str) -> dict[str, Path]:

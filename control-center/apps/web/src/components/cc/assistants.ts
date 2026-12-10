@@ -1,4 +1,4 @@
-import { Brain, BriefcaseBusiness, Hammer, LayoutDashboard, Palette, CalendarCheck, CalendarDays, CheckSquare, Clapperboard, Compass, Dumbbell, GraduationCap, Heart, HeartPulse, Landmark, Lightbulb, Plane, Popcorn, Search, Target, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { Brain, BriefcaseBusiness, Hammer, LayoutDashboard, Palette, CalendarCheck, CalendarDays, CheckSquare, Clapperboard, Compass, Dumbbell, GraduationCap, Heart, HeartPulse, Landmark, Lightbulb, Plane, Popcorn, Search, ShoppingBag, ShoppingCart, Target, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { asistente } from "@/lib/asistente";
 
 export type Quick = { label: string; icon: LucideIcon; text: string };
@@ -25,6 +25,7 @@ const AVATAR: Record<string, { icon: LucideIcon; tono: string }> = {
   objetivos: { icon: Target, tono: "bg-red-500/15 text-red-600 dark:text-red-300" },
   estilo: { icon: Compass, tono: "bg-teal-500/15 text-teal-600 dark:text-teal-300" },
   ocio: { icon: Clapperboard, tono: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300" },
+  compras: { icon: ShoppingCart, tono: "bg-lime-500/15 text-lime-700 dark:text-lime-300" },
   conocimiento: { icon: Brain, tono: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300" },
   constructor: { icon: Hammer, tono: "bg-slate-500/15 text-slate-700 dark:text-slate-200" },
 };
@@ -53,6 +54,10 @@ const SECTIONS: [string, Assistant][] = [
   ["/estilo-de-vida", a("estilo", "Estilo de vida", "Viajes, compras e intereses", [{ label: "Planificar un viaje", icon: Plane, text: "Ayúdame a planificar un viaje." }])],
   ["/ocio", a("ocio", "Ocio", "Pelis y series", [
     { label: "Qué veo esta noche", icon: Popcorn, text: "Con lo que tengo pendiente y lo que me ha gustado, ¿qué veo esta noche? Dime por qué." },
+  ])],
+  ["/compras", a("compras", "Compras", "Tu lista de la compra", [
+    { label: "Cuánto me falta", icon: ShoppingBag, text: "¿Cuánto me falta por gastar en cada carpeta? Dime qué cosas no tienen precio." },
+    { label: "Qué compro primero", icon: Target, text: "Con lo que tengo pendiente y sus prioridades, ¿qué me recomiendas comprar primero y por qué?" },
   ])],
   ["/conocimiento/sobre-ti", a("conocimiento", "Conocimiento", "Tu vault y tu memoria", [{ label: "Qué sabes de mí", icon: Lightbulb, text: "Resume lo que sabes de mí y lo que falta por confirmar." }])],
   ["/conocimiento", a("conocimiento", "Conocimiento", "Tu vault y tu memoria", [{ label: "Qué tengo más trabajado", icon: Search, text: "¿Qué temas tengo más trabajados en mis notas? Cita de qué nota sale cada uno." }])],

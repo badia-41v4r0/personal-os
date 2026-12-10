@@ -160,7 +160,7 @@ def subject_cards(db: Session, hoy: date) -> list[dict]:
 
 
 @router.get("/overview")
-def overview(db: Session = Depends(get_db)):
+def overview(db: Session = Depends(get_db, scope="function")):
     hoy = date.today()
     return {"hoy": hoy.isoformat(), "asignaturas": subject_cards(db, hoy), "progreso": plan_progress(db, hoy), "carga": week_load(db, hoy),
             "tiempo": time_stats(db, hoy), "canvas_nuevos": db.scalar(select(func.count()).select_from(EduCanvasChange).where(EduCanvasChange.seen.is_(False))) or 0}
@@ -176,7 +176,7 @@ def _horas(slot: int, dia: date) -> str:
 
 
 @router.get("/plan")
-def plan(desde: str | None = None, dias: int = 7, db: Session = Depends(get_db)):
+def plan(desde: str | None = None, dias: int = 7, db: Session = Depends(get_db, scope="function")):
     if not 1 <= dias <= 62:
         raise HTTPException(422, "Entre 1 y 62 días")
     ini = date.fromisoformat(desde) if desde else date.today()
@@ -208,7 +208,7 @@ class EstadoIn(BaseModel):
 
 
 @router.post("/entrega-estado")
-def entrega_estado(body: EstadoIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def entrega_estado(body: EstadoIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Estado fino de una entrega. «Entregada» es lo mismo que marcarla (uni.check): una sola fuente de verdad."""
     from . import personal
     tipo, _, resto = body.clave.partition("|")
@@ -233,7 +233,7 @@ def entrega_estado(body: EstadoIn, p: Principal = Depends(require_admin), db: Se
 
 
 @router.post("/reschedule")
-def reschedule(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def reschedule(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Recalcula el plan desde hoy sin esperar al domingo: lo mismo que `jarvis-replan`, descontando lo marcado."""
     import planificador
     hoy = date.today()
@@ -265,7 +265,7 @@ def _cerrar(s: EduStudySession) -> None:
 
 
 @router.get("/timer")
-def timer(db: Session = Depends(get_db)):
+def timer(db: Session = Depends(get_db, scope="function")):
     s = _abierta(db)
     if s is None:
         return {"activo": False}
@@ -273,7 +273,7 @@ def timer(db: Session = Depends(get_db)):
 
 
 @router.post("/timer/start")
-def timer_start(body: TimerIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def timer_start(body: TimerIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if (prev := _abierta(db)) is not None:
         _cerrar(prev)
     code = body.subject or codigo_de(body.label)
@@ -284,7 +284,7 @@ def timer_start(body: TimerIn, p: Principal = Depends(require_admin), db: Sessio
 
 
 @router.post("/timer/stop")
-def timer_stop(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def timer_stop(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     s = _abierta(db)
     if s is None:
         raise HTTPException(409, "No hay ningún cronómetro en marcha")
@@ -358,7 +358,7 @@ def card_view(c: EduCard) -> dict:
 
 
 @router.post("/cards")
-def cards_add(body: list[CardIn], p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def cards_add(body: list[CardIn], p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if not 1 <= len(body) <= 50:
         raise HTTPException(422, "Entre 1 y 50 tarjetas")
     try:
@@ -370,7 +370,7 @@ def cards_add(body: list[CardIn], p: Principal = Depends(require_admin), db: Ses
 
 
 @router.get("/cards")
-def cards_list(asignatura: str | None = None, estado: str = "todas", limit: int = 200, db: Session = Depends(get_db)):
+def cards_list(asignatura: str | None = None, estado: str = "todas", limit: int = 200, db: Session = Depends(get_db, scope="function")):
     q = select(EduCard).order_by(EduCard.due, EduCard.id).limit(max(1, min(limit, 500)))
     if asignatura:
         q = q.where(EduCard.subject == asignatura)
@@ -380,7 +380,7 @@ def cards_list(asignatura: str | None = None, estado: str = "todas", limit: int 
 
 
 @router.get("/cards/due")
-def cards_due(asignatura: str | None = None, limit: int = 20, db: Session = Depends(get_db)):
+def cards_due(asignatura: str | None = None, limit: int = 20, db: Session = Depends(get_db, scope="function")):
     """Las que tocan hoy, las más atrasadas primero, y como mucho `limit` para que la sesión sea corta."""
     q = select(EduCard).where(EduCard.due <= date.today().isoformat(), EduCard.suspended.is_(False)).order_by(EduCard.due, EduCard.id).limit(max(1, min(limit, 100)))
     if asignatura:
@@ -394,7 +394,7 @@ class ReviewIn(BaseModel):
 
 
 @router.post("/cards/{cid}/review")
-def cards_review(cid: int, body: ReviewIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def cards_review(cid: int, body: ReviewIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     c = db.get(EduCard, cid)
     if c is None:
         raise HTTPException(404, "Tarjeta no encontrada")
@@ -411,7 +411,7 @@ class CardPatch(BaseModel):
 
 
 @router.patch("/cards/{cid}")
-def cards_patch(cid: int, body: CardPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def cards_patch(cid: int, body: CardPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     c = db.get(EduCard, cid)
     if c is None:
         raise HTTPException(404, "Tarjeta no encontrada")
@@ -425,7 +425,7 @@ def cards_patch(cid: int, body: CardPatch, p: Principal = Depends(require_admin)
 
 
 @router.delete("/cards/{cid}")
-def cards_delete(cid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def cards_delete(cid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     c = db.get(EduCard, cid)
     if c is None:
         raise HTTPException(404, "Tarjeta no encontrada")
@@ -457,7 +457,7 @@ def card_stats(db: Session, hoy: date) -> dict:
 
 
 @router.get("/cards/stats")
-def cards_stats(db: Session = Depends(get_db)):
+def cards_stats(db: Session = Depends(get_db, scope="function")):
     return card_stats(db, date.today())
 
 
@@ -468,7 +468,7 @@ class SimulacroIn(BaseModel):
 
 
 @router.post("/simulacro")
-def simulacro(body: SimulacroIn, db: Session = Depends(get_db)):
+def simulacro(body: SimulacroIn, db: Session = Depends(get_db, scope="function")):
     """Preguntas para una pasada cronometrada: primero las de tipo examen y las que más has fallado, mezcladas."""
     cs = list(db.scalars(select(EduCard).where(EduCard.subject == body.asignatura, EduCard.suspended.is_(False))))
     if not cs:
@@ -518,13 +518,13 @@ def canvas_view(c: EduCanvasChange) -> dict:
 
 
 @router.get("/canvas")
-def canvas_changes(db: Session = Depends(get_db)):
+def canvas_changes(db: Session = Depends(get_db, scope="function")):
     q = select(EduCanvasChange).order_by(EduCanvasChange.id.desc()).limit(40)
     return [canvas_view(c) for c in db.scalars(q)]
 
 
 @router.post("/canvas/check")
-def canvas_check(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def canvas_check(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     try:
         return check_canvas(db)
     except Exception as e:  # noqa: BLE001
@@ -533,7 +533,7 @@ def canvas_check(p: Principal = Depends(require_admin), db: Session = Depends(ge
 
 
 @router.post("/canvas/seen")
-def canvas_seen(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def canvas_seen(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     db.query(EduCanvasChange).filter(EduCanvasChange.seen.is_(False)).update({"seen": True})
     return {"ok": True}
 
@@ -542,7 +542,7 @@ def canvas_seen(p: Principal = Depends(require_admin), db: Session = Depends(get
 
 
 @router.post("/calendar-sync")
-def calendar_sync(dias: int = 7, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def calendar_sync(dias: int = 7, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Pasa los bloques de los próximos días a Google Calendar (marca jarvis=1). Es un clic tuyo: una vez por bloque."""
     from .agent_caps import cli
     if not 1 <= dias <= 14:
@@ -634,7 +634,7 @@ def cost(db: Session) -> dict:
 
 
 @router.get("/cruces")
-def cruces(db: Session = Depends(get_db)):
+def cruces(db: Session = Depends(get_db, scope="function")):
     return {"ofertas": job_skills(db), "energia": energy(db, date.today()), "coste": cost(db)}
 
 
@@ -644,7 +644,7 @@ class CreditsIn(BaseModel):
 
 
 @router.put("/credits")
-def set_credits(body: CreditsIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def set_credits(body: CreditsIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     s = _fila_subject(db, body.asignatura)
     if s is None:
         raise HTTPException(404, "Asignatura sin fila de notas todavía")
@@ -656,7 +656,7 @@ def set_credits(body: CreditsIn, p: Principal = Depends(require_admin), db: Sess
 
 
 @router.get("/study-context")
-def study_context(db: Session = Depends(get_db)):
+def study_context(db: Session = Depends(get_db, scope="function")):
     """El bloque que toca ahora (o el siguiente de hoy) y el mensaje listo para el tutor, con todo lo relevante."""
     hoy, ahora = date.today(), datetime.now().strftime("%H:%M")
     hechos, marcas = _hechos()
@@ -753,7 +753,7 @@ def files_raw(path: str, descargar: bool = False):
 
 
 @router.post("/archivos")
-async def files_upload(request: Request, path: str, name: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def files_upload(request: Request, path: str, name: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Sube un archivo a una carpeta de Uni/ (por ejemplo un borrador para que el tutor lo revise). Nunca sobrescribe."""
     d = _safe(path)
     if not d.is_dir():
@@ -769,7 +769,7 @@ class MkdirIn(BaseModel):
 
 
 @router.post("/archivos/carpeta")
-def files_mkdir(body: MkdirIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def files_mkdir(body: MkdirIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     d = _safe(body.ruta)
     nombre = archivos.safe_name(body.nombre).lstrip(".")
     if not nombre or not d.is_dir():

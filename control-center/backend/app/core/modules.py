@@ -75,6 +75,9 @@ MODULES: dict[str, Module] = {m.id: m for m in (
            web=("/estilo-de-vida/",), api=("/api/v1/me/lifestyle",), prefijos=("lifestyle.",), asistentes=("estilo",)),
     Module("ocio", "Ocio", "Pelis y series que ves o quieres ver, con carátula e información de TMDB.", por_defecto=True,
            web=("/ocio/",), api=("/api/v1/me/ocio",), prefijos=("ocio.",), asistentes=("ocio",), integraciones=("tmdb",)),
+    Module("compras", "Compras", "Lo que quieres comprar, en carpetas y subcarpetas (ropa, muebles, aficiones…) con "
+           "precios y totales.", por_defecto=True,
+           web=("/compras/",), api=("/api/v1/me/compras",), prefijos=("compras.",), asistentes=("compras",)),
     Module("conocimiento", "Conocimiento", "Explorar, buscar y editar tu vault de Obsidian.", por_defecto=True,
            web=("/conocimiento/",), api=("/api/v1/memory/tree", "/api/v1/memory/file", "/api/v1/memory/raw", "/api/v1/memory/backlinks",
                                    "/api/v1/memory/resolve", "/api/v1/memory/rules", "/api/v1/memory/recent"),

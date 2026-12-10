@@ -111,6 +111,11 @@ export function GoogleCard() {
         <p className="text-xs text-muted-foreground">
           La app de Google está en modo Prueba: cada permiso caduca a los 7 días. Renovarlo son dos toques desde el móvil o el Mac.
         </p>
+        <p className="text-xs text-muted-foreground">
+          Gmail y el calendario van por los servidores MCP de Google: en tu proyecto de Google Cloud tienen que estar
+          activadas las API «Gmail MCP» y «Google Calendar MCP», y el cliente OAuth marcado como «Use this client for an
+          AI-powered agent» (docs/google-mcp.md).
+        </p>
         {g.error && <ErrorState message={g.error} />}
         {g.data?.map((c) => {
           const e = estado(c);

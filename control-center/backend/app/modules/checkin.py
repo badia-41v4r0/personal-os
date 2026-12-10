@@ -92,7 +92,7 @@ class CheckInIn(BaseModel):
 
 
 @router.get("")
-def get_checkin(dia: str | None = None, db: Session = Depends(get_db)):
+def get_checkin(dia: str | None = None, db: Session = Depends(get_db, scope="function")):
     try:
         day = date.fromisoformat(dia) if dia else today()
     except ValueError:
@@ -101,7 +101,7 @@ def get_checkin(dia: str | None = None, db: Session = Depends(get_db)):
 
 
 @router.put("")
-def put_checkin(body: CheckInIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def put_checkin(body: CheckInIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     day = body.dia or today().isoformat()
     if date.fromisoformat(day) > today():
         raise HTTPException(422, "No se puede hacer el check-in de un día futuro")
@@ -140,7 +140,7 @@ def close_summary(db: Session, day: date) -> str:
 
 
 @router.post("/close")
-def close_day(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def close_day(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Encarga el cierre del día a la rutina `cierre` con lo del check-in (el diario lo escribe ella)."""
     from ..core import runs
     day = today()

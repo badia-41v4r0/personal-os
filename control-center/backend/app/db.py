@@ -76,6 +76,8 @@ def session_scope():
 
 
 def get_db():
-    """Dependencia de FastAPI."""
+    """Dependencia de FastAPI. Úsala siempre como `Depends(get_db, scope="function")`: así el commit se hace ANTES de
+    enviar la respuesta. Con el alcance por defecto («request») llegaba después, y una lectura justo tras un cambio
+    (la web relee al momento) podía ver los datos de antes; y si el commit fallaba, el cliente ya tenía un 200."""
     with session_scope() as s:
         yield s

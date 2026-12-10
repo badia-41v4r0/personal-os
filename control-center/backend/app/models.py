@@ -798,6 +798,42 @@ class MediaItem(Base):
     __table_args__ = (UniqueConstraint("kind", "tmdb_id"),)
 
 
+class ShopFolder(Base):
+    """Carpeta de Compras. Árbol libre: cualquier carpeta puede tener subcarpetas y cosas (Ropa → Gym, Outfit verano…)."""
+    __tablename__ = "shop_folders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("shop_folders.id", ondelete="CASCADE"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    icon: Mapped[str] = mapped_column(String(16), default="")  # emoji
+    color: Mapped[str] = mapped_column(String(16), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ShopItem(Base):
+    """Algo que el usuario quiere comprar, dentro de una carpeta de Compras."""
+    __tablename__ = "shop_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    folder_id: Mapped[int] = mapped_column(ForeignKey("shop_folders.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(300))
+    url: Mapped[str] = mapped_column(String(2000), default="")
+    store: Mapped[str] = mapped_column(String(120), default="")
+    price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)  # por unidad
+    currency: Mapped[str] = mapped_column(String(3), default="EUR")
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    variant: Mapped[str] = mapped_column(String(120), default="")  # talla, color, modelo…
+    image: Mapped[str] = mapped_column(String(80), default="")  # nombre del archivo guardado en el PC
+    priority: Mapped[str] = mapped_column(String(10), default="normal")  # alta | normal | baja
+    status: Mapped[str] = mapped_column(String(12), default="pendiente", index=True)  # pendiente | comprado | descartado
+    bought_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    paid: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)  # lo que costó de verdad (total)
+    note: Mapped[str] = mapped_column(Text, default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Task(Base):
     """Tareas en la base de datos. `removed_at`: desapareció del origen; nunca se borra."""
     __tablename__ = "tasks"
@@ -1026,6 +1062,37 @@ class CareerDocument(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    application_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # los hechos a medida para una candidatura
+
+
+class MasterCV(Base):
+    """El CV maestro (una sola fila): la única fuente de verdad de lo que se dice en los CV y cartas a medida."""
+    __tablename__ = "career_master_cv"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    source_sha: Mapped[str] = mapped_column(String(64), default="")  # el PDF del que se sacó (si se sacó de uno)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TailoredDocs(Base):
+    """CV y carta adaptados a una oferta: generando → lista (con avisos del verificador) → aprobada | descartada | fallida."""
+    __tablename__ = "tailored_docs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("job_applications.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(16), index=True, default="generando")
+    language: Mapped[str] = mapped_column(String(8), default="es")
+    offer: Mapped[dict] = mapped_column(JSON, default=dict)
+    cv: Mapped[dict] = mapped_column(JSON, default=dict)
+    letter: Mapped[str] = mapped_column(Text, default="")
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    answers: Mapped[list] = mapped_column(JSON, default=list)  # [{pregunta, respuesta}] para copiar en la web de la empresa
+    then_apply_url: Mapped[str] = mapped_column(String(2000), default="")  # si al aprobar se pone la solicitud en la cola
+    cv_doc_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    letter_doc_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    error: Mapped[str] = mapped_column(String(1000), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class ApplicantProfile(Base):

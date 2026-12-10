@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/v1")
 # ---------- salud ----------
 
 @router.get("/health")
-async def health(db: Session = Depends(get_db)):
+async def health(db: Session = Depends(get_db, scope="function")):
     """Pública y sin datos sensibles: solo si cada pieza responde."""
     db.execute(text("SELECT 1"))
     s = get_settings()
@@ -41,7 +41,7 @@ class LoginIn(BaseModel):
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")):
     if not origin_ok(request.headers.get("origin")):
         raise HTTPException(403, "Origen no permitido")
     ip = client_ip(request)
@@ -59,7 +59,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
 
 
 @router.post("/auth/logout")
-def logout(response: Response, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def logout(response: Response, p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     db.delete(db.merge(p.session))
     events.audit(db, p.name, "auth.logout")
     response.delete_cookie(COOKIE, path="/")
@@ -82,7 +82,7 @@ USUARIO_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 
 
 @router.post("/auth/cuenta")
-def cambiar_cuenta(body: CuentaIn, request: Request, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def cambiar_cuenta(body: CuentaIn, request: Request, p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     """Cambiar el nombre de usuario y/o la contraseña propios. Pide la contraseña actual y cierra las demás sesiones."""
     from ..models import AuthSession, User
     from ..security import hash_password, verify_password
@@ -121,13 +121,13 @@ def cambiar_cuenta(body: CuentaIn, request: Request, p: Principal = Depends(curr
 
 @router.get("/events")
 def list_events(after: int = 0, limit: int = 200, _: Principal = Depends(current_principal),
-                db: Session = Depends(get_db)):
+                db: Session = Depends(get_db, scope="function")):
     """Alternativa sin WebSocket (sondeo) y recuperación tras desconexión."""
     return events.events_after(db, after, min(max(limit, 1), 500))
 
 
 @router.get("/events/cursor")
-def events_cursor(_: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def events_cursor(_: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     """Último id de evento: el cliente empieza a escuchar desde aquí sin descargar el historial."""
     from sqlalchemy import func
     from ..models import Event
@@ -135,7 +135,7 @@ def events_cursor(_: Principal = Depends(current_principal), db: Session = Depen
 
 
 @router.get("/events/recent")
-def events_recent(limit: int = 50, _: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def events_recent(limit: int = 50, _: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     """Timeline de actividad: los últimos eventos, del más nuevo al más antiguo."""
     from ..models import Event
     rows = db.scalars(select(Event).order_by(Event.id.desc()).limit(min(max(limit, 1), 200)))
@@ -204,7 +204,7 @@ def runtime_get(_: Principal = Depends(current_principal)):
 
 
 @router.post("/runtime")
-def runtime_set(body: RuntimeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def runtime_set(body: RuntimeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Cambia quién atiende el chat, sin reiniciar nada. Telegram sigue en tmux hasta retirarlo."""
     runs.set_mode(body.modo)
     events.audit(db, p.name, "runtime.set", body.modo)
@@ -214,12 +214,12 @@ def runtime_set(body: RuntimeIn, p: Principal = Depends(require_admin), db: Sess
 # ---------- auditoría ----------
 
 @router.get("/audit/verify")
-def audit_verify(_: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def audit_verify(_: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return events.verify_chain(db)
 
 
 @router.get("/audit")
-def audit_log(limit: int = 100, _: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def audit_log(limit: int = 100, _: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 500)))
     return [{"id": r.id, "ts": r.ts.isoformat() + "Z", "actor": r.actor, "action": r.action, "target": r.target,
              "outcome": r.outcome, "detail": r.detail} for r in rows]
@@ -257,7 +257,7 @@ def _timer_de_modulo_activo(name: str) -> None:
 
 
 @router.put("/system/timers/{name}")
-async def system_timer_set(name: str, body: TimerIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def system_timer_set(name: str, body: TimerIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _timer_de_modulo_activo(name)
     r = await hostagent.call(f"/v1/timers/{name}", method="PUT", json=body.model_dump(), timeout=30)
     events.audit(db, p.name, "timer.set", name, dias=body.dias, horas=body.horas, activo=body.activo)
@@ -265,7 +265,7 @@ async def system_timer_set(name: str, body: TimerIn, p: Principal = Depends(requ
 
 
 @router.post("/system/timers/{name}/run")
-async def system_timer_run(name: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def system_timer_run(name: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     _timer_de_modulo_activo(name)
     r = await hostagent.call(f"/v1/timers/{name}/run", method="POST")
     events.audit(db, p.name, "timer.run", name)
@@ -288,7 +288,7 @@ async def system_google(_: Principal = Depends(current_principal)):
 
 
 @router.post("/system/google/{cuenta}/renovar")
-async def system_google_renew(cuenta: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+async def system_google_renew(cuenta: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = await hostagent.call(f"/v1/google/{cuenta}/auth-url", method="POST")
     events.audit(db, p.name, "google.renew.start", cuenta)
     return r
@@ -296,7 +296,7 @@ async def system_google_renew(cuenta: str, p: Principal = Depends(require_admin)
 
 @router.post("/system/google/{cuenta}/callback")
 async def system_google_callback(cuenta: str, body: PegadoIn, p: Principal = Depends(require_admin),
-                                 db: Session = Depends(get_db)):
+                                 db: Session = Depends(get_db, scope="function")):
     try:
         r = await hostagent.call(f"/v1/google/{cuenta}/exchange", method="POST", json={"pegado": body.pegado})
     except HTTPException as e:
@@ -315,14 +315,14 @@ async def system_containers(_: Principal = Depends(current_principal)):
 
 @router.get("/system/logs/unit/{unit}")
 async def unit_logs(unit: str, lines: int = 200, p: Principal = Depends(current_principal),
-                    db: Session = Depends(get_db)):
+                    db: Session = Depends(get_db, scope="function")):
     events.audit(db, p.name, "system.logs", target=unit)
     return await hostagent.call(f"/v1/logs/unit/{unit}", {"lines": lines})
 
 
 @router.get("/system/logs/container/{name}")
 async def container_logs(name: str, lines: int = 200, p: Principal = Depends(current_principal),
-                         db: Session = Depends(get_db)):
+                         db: Session = Depends(get_db, scope="function")):
     events.audit(db, p.name, "system.logs", target=name)
     return await hostagent.call(f"/v1/logs/container/{name}", {"lines": lines})
 
@@ -365,7 +365,7 @@ class SendIn(BaseModel):
 
 
 @router.get("/sessions")
-def list_sessions(_: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def list_sessions(_: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     rows = db.scalars(select(ChatSession).order_by(ChatSession.last_activity.desc()))
     return [{"id": r.id, "kind": r.kind, "name": r.name, "description": r.description, "agent_id": r.agent_id,
              "model": r.model, "status": r.status, "created_at": r.created_at.isoformat() + "Z",
@@ -437,7 +437,7 @@ def _run_dict(r: AgentRun) -> dict:
 
 @router.get("/agents/runs")
 def list_runs(session_id: str | None = None, agent_id: str | None = None, limit: int = 50,
-              _: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+              _: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     q = select(AgentRun).order_by(AgentRun.created_at.desc()).limit(min(max(limit, 1), 200))
     if session_id:
         q = q.where(AgentRun.session_id == session_id)

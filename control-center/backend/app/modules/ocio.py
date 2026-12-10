@@ -268,7 +268,7 @@ def _get(db: Session, iid: int) -> MediaItem:
 
 
 @router.get("")
-def items(db: Session = Depends(get_db)):
+def items(db: Session = Depends(get_db, scope="function")):
     return {"tmdb": configured(), "items": listing(db)}
 
 
@@ -285,7 +285,7 @@ def buscar(q: str, tipo: str | None = None):
 
 
 @router.post("")
-def add(body: AddIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add(body: AddIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     try:
         return view(create(db, actor=p.name, **body.model_dump()))
     except ValueError as e:
@@ -295,7 +295,7 @@ def add(body: AddIn, p: Principal = Depends(require_admin), db: Session = Depend
 
 
 @router.patch("/{iid}")
-def patch(iid: int, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def patch(iid: int, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     i = _get(db, iid)
     try:
         update(db, i, body.model_dump(exclude_unset=True), p.name)
@@ -305,7 +305,7 @@ def patch(iid: int, body: PatchIn, p: Principal = Depends(require_admin), db: Se
 
 
 @router.post("/{iid}/actualizar")
-def actualizar(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def actualizar(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     i = _get(db, iid)
     try:
         refresh(db, i)
@@ -317,7 +317,7 @@ def actualizar(iid: int, p: Principal = Depends(require_admin), db: Session = De
 
 
 @router.delete("/{iid}")
-def delete(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def delete(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     i = _get(db, iid)
     events.audit(db, p.name, "ocio.delete", i.title[:255])
     db.delete(i)

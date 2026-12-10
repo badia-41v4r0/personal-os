@@ -35,3 +35,28 @@ def test_ws_backlog_y_vivo(client, auth):
         assert ws.receive_json()["type"] == "prueba.antes"
         events.publish("prueba.despues", {"x": 1})
         assert ws.receive_json()["type"] == "prueba.despues"
+
+
+def test_auditoria_se_escribe_al_confirmar(client):
+    """La fila (y el candado que ordena la cadena) llegan con el commit: auditar no retiene nada a mitad de petición."""
+    from sqlalchemy import func, select
+
+    from app.db import session_scope
+    from app.models import AuditLog
+
+    with session_scope() as db:
+        antes = db.scalar(select(func.count()).select_from(AuditLog))
+    with session_scope() as db:
+        events.audit(db, "prueba", "prueba.uno", "a")
+        events.audit(db, "prueba", "prueba.dos", "b")
+        assert db.scalar(select(func.count()).select_from(AuditLog)) == antes  # aún no
+    with pytest.raises(RuntimeError):
+        with session_scope() as db:
+            events.audit(db, "prueba", "prueba.deshecha", "c")
+            raise RuntimeError
+    with session_scope() as db:
+        filas = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(2)).all()
+        assert [f.action for f in filas] == ["prueba.dos", "prueba.uno"]
+        assert filas[0].prev_hash == filas[1].hash
+        assert db.scalar(select(func.count()).select_from(AuditLog)) == antes + 2
+        assert events.verify_chain(db)["ok"]

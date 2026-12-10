@@ -40,6 +40,22 @@ class Fake:
         return {"ok": True}
 
 
+@pytest.fixture(autouse=True)
+def sin_red(monkeypatch):
+    """Nada sale a internet: la ficha de LinkedIn y los tableros los pone cada prueba."""
+    def ficha(jid):
+        raise ap.empleo.Error("sin red en las pruebas")
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", ficha)
+    monkeypatch.setattr(ap.empleo, "buscar_formulario", lambda *a, **k: None)
+
+
+@pytest.fixture(autouse=True)
+def sin_bomba_de_fondo(monkeypatch):
+    """El cliente de pruebas arranca el bucle de eventos: sin esto la cola prepararía en segundo plano a la vez que la
+    prueba. Las pruebas llaman a `ap.preparar` o `ap._bomba` ellas mismas."""
+    monkeypatch.setattr(ap, "_bombear", lambda: None)
+
+
 @pytest.fixture()
 def ha(monkeypatch):
     f = Fake()
@@ -55,6 +71,15 @@ def agente(monkeypatch):
 
     async def turno(sid, run_id, text):
         rid = text.split("`")[1]
+        if "Oferta vista en" in text:  # el localizador
+            hace.setdefault("localizador", []).append(text)
+            loc = hace.get("localizar")
+            if loc == "abortar":
+                actions.request("candidatura.abortar", {"solicitud": rid, "motivo": "pide cuenta de Workday"}, actor="localizador")
+            elif loc:
+                hace["localizada"] = actions.request("candidatura.localizada", {"solicitud": rid, "url": loc, "notas": "web"},
+                                                     actor="localizador")
+            return
         if hace["accion"] == "preparada":
             r = actions.request("candidatura.preparada", {"solicitud": rid, "campos": ["f1", "f2", "f3"], "boton": "b1", "notas": "todo"},
                                 actor="solicitud")
@@ -151,7 +176,7 @@ def test_captcha_pasa_a_manual(client, auth, cand, ha, agente):
     ha.bloqueos = ["captcha"]
     rid = preparar(client, auth, cand)
     run = client.get(f"/api/v1/me/career/runs/{rid}").json()
-    assert run["estado"] == "fallida" and "captcha" in run["error"] and run["accion"] is None
+    assert run["estado"] == "manual" and "captcha" in run["error"] and run["accion"] is None
 
 
 def test_un_campo_sensible_con_valor_no_se_ofrece(client, auth, cand, ha, agente):
@@ -164,7 +189,8 @@ def test_un_campo_sensible_con_valor_no_se_ofrece(client, auth, cand, ha, agente
 def test_el_agente_aborta(client, auth, cand, ha, agente):
     agente["accion"] = "abortar"
     rid = preparar(client, auth, cand)
-    assert client.get(f"/api/v1/me/career/runs/{rid}").json()["estado"] == "abortada"
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert run["estado"] == "manual" and run["error"] == "captcha"
 
 
 def test_si_el_agente_no_termina_falla(client, auth, cand, ha, agente):
@@ -173,9 +199,72 @@ def test_si_el_agente_no_termina_falla(client, auth, cand, ha, agente):
     assert client.get(f"/api/v1/me/career/runs/{rid}").json()["estado"] == "fallida"
 
 
-def test_una_solicitud_a_la_vez(client, auth, cand, ha):
+def otra_candidatura(client, auth, empresa="Beta"):
+    r = client.post("/api/v1/me/career/applications", json={"empresa": empresa, "puesto": "SE", "estado": "interés"}, headers=auth)
+    with dbm.session_scope() as s:
+        return s.query(JobApplication).filter_by(company=empresa).one().id
+
+
+def test_varias_en_cola_pero_no_dos_de_la_misma(client, auth, cand, ha):
+    a = crear(client, auth, cand)
+    assert a.status_code == 200 and a.json()["estado"] == "en_cola" and a.json()["posicion"] == 1
+    assert crear(client, auth, cand).status_code == 409  # la misma candidatura: ya tiene una
+    otra = {"aid": otra_candidatura(client, auth), "doc": cand["doc"]}
+    b = crear(client, auth, otra)
+    assert b.status_code == 200 and b.json()["posicion"] == 2
+
+
+def test_la_solicitud_queda_guardada_antes_de_lanzarla(client, auth, cand, ha, monkeypatch):
+    """El bug del atasco: la tarea de fondo arrancaba antes de que la solicitud existiera en la base."""
+    vista = {}
+
+    def bombear():
+        with dbm.session_scope() as s:  # otra sesión, como la de la tarea de fondo
+            vista["estado"] = [r.status for r in s.query(ApplicationRun)]
+    monkeypatch.setattr(ap, "_bombear", bombear)
     assert crear(client, auth, cand).status_code == 200
-    assert crear(client, auth, cand).status_code == 409
+    assert vista["estado"] == ["en_cola"]
+
+
+def test_la_bomba_prepara_toda_la_cola_en_orden(client, auth, cand, ha, agente, monkeypatch):
+    ids = [crear(client, auth, cand).json()["id"]]
+    for e in ("Beta", "Gamma"):
+        ids.append(crear(client, auth, {"aid": otra_candidatura(client, auth, e), "doc": cand["doc"]}).json()["id"])
+    monkeypatch.setattr(ap, "MAX_LISTAS", 2)
+    asyncio.run(ap._bomba())
+    estados = [client.get(f"/api/v1/me/career/runs/{i}").json()["estado"] for i in ids]
+    assert estados == ["listo_para_revisar", "listo_para_revisar", "en_cola"]  # la tercera espera hueco
+    a = client.get(f"/api/v1/me/career/runs/{ids[0]}").json()["accion"]
+    client.post(f"/api/v1/actions/{a['id']}/decide", json={"aprobar": False, "hash": a["hash"]}, headers=auth)
+    asyncio.run(ap._bomba())  # al rechazar la primera queda hueco
+    assert client.get(f"/api/v1/me/career/runs/{ids[2]}").json()["estado"] == "listo_para_revisar"
+
+
+def test_recuperar_reintenta_las_cortadas_y_luego_falla(client, auth, cand, ha):
+    rid = crear(client, auth, cand).json()["id"]
+    with dbm.session_scope() as s:
+        r = s.get(ApplicationRun, rid)
+        r.status, r.vc_id, r.payload = "preparando", "vc-1", {"intentos": 1}
+    ap.recuperar()
+    assert client.get(f"/api/v1/me/career/runs/{rid}").json()["estado"] == "en_cola"
+    assert any(p.endswith("/vc-1/lifecycle/remove") for p, _ in ha.calls)
+    with dbm.session_scope() as s:
+        r = s.get(ApplicationRun, rid)
+        r.status, r.payload = "verificando", {"intentos": 2}
+    ap.recuperar()
+    assert client.get(f"/api/v1/me/career/runs/{rid}").json()["estado"] == "fallida"
+
+
+def test_un_error_inesperado_no_la_deja_a_medias(client, auth, cand, ha, monkeypatch):
+    rid = crear(client, auth, cand).json()["id"]
+
+    async def roto(sid, run_id, text):
+        raise KeyError("x")
+    monkeypatch.setattr(ap, "_prompt", lambda *a: (_ for _ in ()).throw(RuntimeError("perfil roto")))
+    asyncio.run(ap.preparar(rid))
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert run["estado"] == "fallida" and "perfil roto" in run["error"]
+    asyncio.run(ap.preparar("no-existe"))  # tampoco revienta
 
 
 def test_el_nivel_de_enviar_no_se_puede_bajar(client, auth):
@@ -206,3 +295,88 @@ def test_borrar_candidatura(client, auth, cand, ha):
     with dbm.session_scope() as s:
         assert s.get(JobApplication, cand["aid"]) is None and s.get(ApplicationRun, rid) is None
     assert client.delete(f"/api/v1/me/career/applications/{cand['aid']}", headers=auth).status_code == 404
+
+
+LINKEDIN = "https://www.linkedin.com/jobs/view/4425332643/"
+
+
+def ficha(externa=True, cerrada=False):
+    return {"id": "4425332643", "titulo": "Forward Deployed Engineer", "empresa": "Acme", "lugar": "Barcelona",
+            "descripcion": "Python y clientes", "criterios": [], "externa": externa, "cerrada": cerrada, "modalidad": "híbrido",
+            "enlace": LINKEDIN}
+
+
+def test_solicitud_sencilla_de_linkedin_pasa_a_manual_sin_ordenador(client, auth, cand, ha, agente, monkeypatch):
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", lambda jid: ficha(externa=False))
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert run["estado"] == "manual" and "Solicitud sencilla" in run["error"]
+    assert not any(p == "/v1/vc/create" for p, _ in ha.calls)
+
+
+def test_oferta_cerrada_pasa_a_manual(client, auth, cand, ha, agente, monkeypatch):
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", lambda jid: ficha(cerrada=True))
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    assert client.get(f"/api/v1/me/career/runs/{rid}").json()["estado"] == "manual"
+
+
+def test_linkedin_externa_se_encuentra_en_el_tablero_y_sigue(client, auth, cand, ha, agente, monkeypatch):
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", lambda jid: ficha())
+    buscadas = []
+
+    def buscar(empresa, titulo, lugar=""):
+        buscadas.append((empresa, titulo, lugar))
+        return {"ats": "greenhouse", "enlace": "https://boards.greenhouse.io/acme/jobs/1", "confianza": 0.95, "titulo": titulo}
+    monkeypatch.setattr(ap.empleo, "buscar_formulario", buscar)
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert buscadas == [("Acme", "Forward Deployed Engineer", "Barcelona")]
+    assert run["estado"] == "listo_para_revisar" and run["url"] == "https://boards.greenhouse.io/acme/jobs/1"
+    assert run["dominios"][0] == "greenhouse.io" and "localizador" not in agente  # sin IA
+    create = next(j for p, j in ha.calls if p == "/v1/vc/create")
+    assert "linkedin.com" not in create["egress_allow"] and create["egress_allow"][0] == "greenhouse.io"
+    with dbm.session_scope() as s:
+        r = s.get(ApplicationRun, rid)
+        assert r.payload["localizado"]["desde"] == LINKEDIN and r.payload["oferta"]["descripcion"] == "Python y clientes"
+
+
+def test_si_no_esta_en_un_tablero_lo_busca_el_agente(client, auth, cand, ha, agente, monkeypatch):
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", lambda jid: ficha())
+    agente["localizar"] = "https://boards.greenhouse.io/acme/jobs/1"
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert len(agente["localizador"]) == 1 and "Forward Deployed Engineer" in agente["localizador"][0]
+    assert run["estado"] == "listo_para_revisar" and run["dominios"][0] == "greenhouse.io"
+
+
+def test_el_localizador_no_puede_dar_un_portal_con_cuenta(client, auth, cand, ha, agente, monkeypatch):
+    monkeypatch.setattr(ap.empleo, "ficha_linkedin", lambda jid: ficha())
+    agente["localizar"] = "https://www.infojobs.net/barcelona/fde/of-i123"
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    assert agente["localizada"]["status"] == "failed"
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert run["estado"] == "manual" and not any(p == "/v1/vc/create" for p, _ in ha.calls)
+
+
+def test_si_el_localizador_aborta_pasa_a_manual(client, auth, cand, ha, agente, monkeypatch):
+    agente["localizar"] = "abortar"  # además, sin ficha (LinkedIn no respondió): busca con los datos de la candidatura
+    rid = crear(client, auth, cand, LINKEDIN).json()["id"]
+    asyncio.run(ap.preparar(rid))
+    run = client.get(f"/api/v1/me/career/runs/{rid}").json()
+    assert run["estado"] == "manual" and "Workday" in run["error"] and "Acme" in agente["localizador"][0]
+
+
+@pytest.mark.parametrize("url", ["https://www.infojobs.net/barcelona/fde/of-i123", "https://es.indeed.com/viewjob?jk=1",
+                                 "https://www.linkedin.com/company/acme/"])
+def test_portales_con_cuenta_se_rechazan_al_pedirla(client, auth, cand, url):
+    r = crear(client, auth, cand, url)
+    assert r.status_code == 422 and "cuenta" in r.json()["detail"]
+
+
+def test_las_instrucciones_del_agente_se_rellenan():
+    assert "{{" not in ap._instrucciones(ap.AGENTE) and "{{" not in ap._instrucciones(ap.LOCALIZADOR)

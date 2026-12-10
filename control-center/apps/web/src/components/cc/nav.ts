@@ -1,6 +1,6 @@
 import {
   Activity, Bot, BookOpen, CalendarDays, Cpu, Dumbbell, FolderGit2, GraduationCap, Heart, HomeIcon, Inbox, Landmark,
-  LayersIcon, ListChecks, ListTree, MessagesSquare, Monitor as MonitorIcon, Plane, Plug, Popcorn, ScrollText, Server, Settings, ShieldCheck,
+  LayersIcon, ListChecks, ListTree, MessagesSquare, Monitor as MonitorIcon, Plane, Plug, Popcorn, ScrollText, Server, Settings, ShieldCheck, ShoppingBag,
   BriefcaseBusiness, History, Target, UserRound, Zap,
 } from "lucide-react";
 
@@ -29,6 +29,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/objetivos/", label: "Objetivos", icon: Target },
       { href: "/estilo-de-vida/", label: "Estilo de vida", icon: Plane },
       { href: "/ocio/", label: "Ocio", icon: Popcorn },
+      { href: "/compras/", label: "Compras", icon: ShoppingBag },
       { href: "/proyectos/", label: "Proyectos", icon: FolderGit2 },
     ],
   },

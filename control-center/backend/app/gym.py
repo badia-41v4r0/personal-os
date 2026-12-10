@@ -155,7 +155,7 @@ def _ses(s, dur: dict | None = None) -> dict:
 
 @router.get("/workouts")
 def workouts(desde: str | None = None, hasta: str | None = None, ejercicio: str | None = None,
-             musculo: str | None = None, tipo: str | None = None, db: Session = Depends(get_db)):
+             musculo: str | None = None, tipo: str | None = None, db: Session = Depends(get_db, scope="function")):
     dur = duraciones(db)
     ses = sesiones(correcciones(db))
     planes = {p["workout_id"]: p for p in planificadas(db) if p["workout_id"]}
@@ -176,7 +176,7 @@ def workouts(desde: str | None = None, hasta: str | None = None, ejercicio: str 
 
 
 @router.get("/workouts/{wid}")
-def workout(wid: str, db: Session = Depends(get_db)):
+def workout(wid: str, db: Session = Depends(get_db, scope="function")):
     ses = sesiones(correcciones(db))
     for i, s in enumerate(ses):
         if s.id != wid:
@@ -205,7 +205,7 @@ def workout(wid: str, db: Session = Depends(get_db)):
 
 
 @router.get("/workouts/{a}/compare/{b}")
-def compare_workouts(a: str, b: str, db: Session = Depends(get_db)):
+def compare_workouts(a: str, b: str, db: Session = Depends(get_db, scope="function")):
     """Comparación de dos sesiones: ejercicio a ejercicio (top set, series y volumen)."""
     ses = {s.id: s for s in sesiones(correcciones(db))}
     if a not in ses or b not in ses:
@@ -227,7 +227,7 @@ def compare_workouts(a: str, b: str, db: Session = Depends(get_db)):
 
 
 @router.get("/exercises")
-def exercises(db: Session = Depends(get_db)):
+def exercises(db: Session = Depends(get_db, scope="function")):
     ses = sesiones(correcciones(db))
     aj = ajustes(db)
     out = gym_stats.ejercicios_indice(ses)
@@ -238,7 +238,7 @@ def exercises(db: Session = Depends(get_db)):
 
 
 @router.get("/exercises/aliases")
-def aliases(db: Session = Depends(get_db)):
+def aliases(db: Session = Depends(get_db, scope="function")):
     return [{"alias": a.alias, "exercise_id": a.exercise_id, "creado_por": a.created_by,
              "creado": a.created_at.isoformat() + "Z"} for a in db.scalars(select(GymExerciseAlias).order_by(GymExerciseAlias.alias))]
 
@@ -253,7 +253,7 @@ def _ejercicio(db: Session, eid: str) -> tuple:
 
 
 @router.get("/exercises/{eid}")
-def exercise(eid: str, db: Session = Depends(get_db)):
+def exercise(eid: str, db: Session = Depends(get_db, scope="function")):
     ctx, ses, ix = _ejercicio(db, eid)
     h = gym_stats.historial_ejercicio(ses, eid)
     hist = gc.historial(ses, eid)
@@ -273,7 +273,7 @@ PERIODOS = {"7d": 7, "28d": 28, "3m": 91, "6m": 182, "1a": 365}
 
 @router.get("/exercises/{eid}/progress")
 def exercise_progress(eid: str, periodo: str = Query("todo", pattern="^(7d|28d|3m|6m|1a|todo|custom)$"),
-                      desde: str | None = None, hasta: str | None = None, db: Session = Depends(get_db)):
+                      desde: str | None = None, hasta: str | None = None, db: Session = Depends(get_db, scope="function")):
     ctx, ses, ix = _ejercicio(db, eid)
     if periodo in PERIODOS:
         desde, hasta = (hoy() - timedelta(days=PERIODOS[periodo] - 1)).isoformat(), hoy().isoformat()
@@ -301,7 +301,7 @@ def exercise_progress(eid: str, periodo: str = Query("todo", pattern="^(7d|28d|3
 
 
 @router.get("/statistics")
-def statistics(dias: int = 7, db: Session = Depends(get_db)):
+def statistics(dias: int = 7, db: Session = Depends(get_db, scope="function")):
     ses, h = sesiones(correcciones(db)), hoy()
     dias = max(1, min(dias, 365))
     semanas = []
@@ -339,7 +339,7 @@ def register_preview(body: RegistroIn, _: Principal = Depends(require_admin)):
 
 
 @router.post("/register")
-def register(body: RegistroIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def register(body: RegistroIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     import gym_texto
     sesion, ejercicios, _ = _registro(body)
     if not ejercicios:
@@ -392,7 +392,7 @@ def replace_workout(fecha: str, sesion: str, bloque: str, actor: str, db: Sessio
 
 
 @router.get("/overview")
-def overview(db: Session = Depends(get_db)):
+def overview(db: Session = Depends(get_db, scope="function")):
     c = contexto(db)
     o = gc.overview(c["sesiones"], hoy(), c["rutina"], c["ajustes"], c["logs"], c["perfil"], c["planificadas"],
                     c["duraciones"])
@@ -415,12 +415,12 @@ def overview(db: Session = Depends(get_db)):
 
 
 @router.get("/muscles")
-def muscles(semanas: int = Query(4, ge=1, le=26), peso_secundario: float = Query(0.5, ge=0, le=1), db: Session = Depends(get_db)):
+def muscles(semanas: int = Query(4, ge=1, le=26), peso_secundario: float = Query(0.5, ge=0, le=1), db: Session = Depends(get_db, scope="function")):
     return gc.musculos(sesiones(correcciones(db)), hoy(), semanas, peso_secundario)
 
 
 @router.get("/records")
-def records(ejercicio: str | None = None, dias: int = Query(3650, ge=1, le=3650), db: Session = Depends(get_db)):
+def records(ejercicio: str | None = None, dias: int = Query(3650, ge=1, le=3650), db: Session = Depends(get_db, scope="function")):
     r = gc.records(sesiones(correcciones(db)), ejercicio)
     desde = (hoy() - timedelta(days=dias)).isoformat()
     return {"ejercicios": sorted(r["ejercicios"].values(), key=lambda x: x["nombre"]),
@@ -430,13 +430,13 @@ def records(ejercicio: str | None = None, dias: int = Query(3650, ge=1, le=3650)
 
 
 @router.get("/stagnation")
-def stagnation(db: Session = Depends(get_db)):
+def stagnation(db: Session = Depends(get_db, scope="function")):
     return {"ejercicios": gc.estancamientos(sesiones(correcciones(db)), hoy()), "nivel": "inferencia",
             "criterio": "Estancado: 3+ sesiones seguidas sin superar el mejor rendimiento previo (+1 %) en ≥10 días. "
                         "Retroceso: 2 bajadas seguidas ≥3 %. Rendimiento = e1RM del top set (o reps si es peso corporal)."}
 
 
 @router.get("/analysis")
-def analysis(db: Session = Depends(get_db)):
+def analysis(db: Session = Depends(get_db, scope="function")):
     c = contexto(db)
     return gc.observaciones(c["sesiones"], hoy(), c["logs"], c["perfil"])

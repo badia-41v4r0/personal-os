@@ -611,7 +611,7 @@ def get_bancos(pais: str = "ES"):
 
 
 @router.post("/banco")
-def post_banco(body: BancoIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def post_banco(body: BancoIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = _http(elegir_banco, body.nombre, body.pais)
     events.audit(db, p.name, "finance.banco.elegir", f"{body.nombre} ({body.pais})")
     return r
@@ -623,7 +623,7 @@ def post_conectar(body: ConectarIn):
 
 
 @router.post("/vuelta")
-def post_vuelta(body: VueltaIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def post_vuelta(body: VueltaIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if body.url:
         code, state = _http(de_url, body.url)
     elif body.code and body.state:
@@ -636,7 +636,7 @@ def post_vuelta(body: VueltaIn, p: Principal = Depends(require_admin), db: Sessi
 
 
 @router.post("/sincronizar")
-def post_sincronizar(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def post_sincronizar(p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     try:
         return sincronizar(db, p.name) | {"estado": estado()}
     except BancoError as e:

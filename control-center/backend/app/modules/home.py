@@ -114,7 +114,7 @@ def finanzas_resumen(db: Session, hoy: date) -> dict | None:
 
 
 @router.get("")
-async def home(db: Session = Depends(get_db)):
+async def home(db: Session = Depends(get_db, scope="function")):
     ahora = datetime.now(timezone.utc).astimezone(TZ)
     hoy = ahora.date()
     import gym_stats
@@ -165,7 +165,7 @@ INTEGRACIONES = (
 
 
 @router.get("/integraciones")
-async def integraciones(db: Session = Depends(get_db)):
+async def integraciones(db: Session = Depends(get_db, scope="function")):
     """Estado de cada conexión de los módulos activos. Nunca lee el contenido de un secreto."""
     from ..adapters import hostagent
     from ..core import modules

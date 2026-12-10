@@ -1,9 +1,11 @@
 """Google Calendar para Jarvis (solo librería estándar).
 
 Límites de seguridad (en el código, no en el prompt):
-- Lee todos los calendarios visibles; solo escribe en el principal.
-- Nunca añade invitados ni envía avisos (sendUpdates=none).
-- Solo modifica o borra eventos creados por Jarvis (marcados con jarvis=1).
+- Habla con Google por su servidor MCP de Calendar (gmcp.py), como exige Google a los agentes desde el 1/2/2027.
+- Lee todos los calendarios de la lista; solo escribe en el principal.
+- Nunca añade invitados ni envía avisos (notificationLevel=NONE).
+- Solo modifica o borra eventos creados por Jarvis: sus ids se apuntan en secrets/gcal-propios.json (el MCP no
+  guarda propiedades privadas en el evento). Borrar puede requerir tu confirmación en Google: entonces avisa y no borra.
 
 Uso:
   python3 gcal.py auth [--cuenta secundaria]             # en el PC (abre el navegador); secundaria = solo Gmail de otra cuenta
@@ -12,6 +14,7 @@ Uso:
   python3 gcal.py crear --titulo T --dia 2026-10-02       # evento de día completo
   python3 gcal.py mover --id ID --inicio ... --fin ...
   python3 gcal.py borrar --id ID
+  python3 gcal.py migrar-marcas                          # una vez: pasa los eventos marcados jarvis=1 al registro
 """
 import argparse
 import http.server
@@ -28,11 +31,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import ajustes
+import gmcp
 
 TZ = ZoneInfo(os.environ.get("POS_TZ", "Europe/Madrid"))
 DIR = Path(os.environ.get("GCAL_DIR", Path(__file__).resolve().parent.parent / "secrets"))
 CLIENT = DIR / "gcal-client.json"
 TOKEN = DIR / "gcal-token.json"
+PROPIOS = DIR / "gcal-propios.json"  # {id de evento: día en que lo creó Jarvis}
 TOKEN_2 = DIR / "gmail-secundaria-token.json"  # otra cuenta de Google (p. ej. la de la universidad o el trabajo): solo Gmail
 # Un solo token para calendario y correo (correo.py): así se renueva una vez cada 7 días.
 # gmail.compose permitiría enviar, pero correo.py solo llama a drafts.create.
@@ -44,11 +49,8 @@ _CORREO = ajustes.leer("correo").get("cuentas") or {}
 CUENTAS = {"personal": (TOKEN, SCOPES, (_CORREO.get("gmail") or {}).get("email", "")),
            "secundaria": (TOKEN_2, GMAIL_SCOPES, (_CORREO.get("secundaria") or {}).get("email", ""))}
 API = "https://www.googleapis.com/calendar/v3"
-MARCA = {"private": {"jarvis": "1"}}
 
-
-class Error(Exception):
-    pass
+Error = gmcp.Error  # un solo tipo de error para la API, el MCP y el token
 
 
 class Caducado(Error):
@@ -191,36 +193,89 @@ def auth(abrir: bool = False, espera_h: float | None = None, cuenta: str = "pers
     return True
 
 
+# ---------- Registro de eventos propios ----------
+
+def propios() -> dict:
+    try:
+        return json.loads(PROPIOS.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _guardar_propios(d: dict) -> None:
+    limite = (date.today() - timedelta(days=800)).isoformat()  # los muy antiguos ya no hace falta recordarlos
+    d = {k: v for k, v in d.items() if v >= limite}
+    tmp = PROPIOS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, sort_keys=True))
+    tmp.chmod(0o600)
+    tmp.replace(PROPIOS)
+
+
+def _apuntar(eid: str) -> None:
+    d = propios()
+    d[eid] = date.today().isoformat()
+    _guardar_propios(d)
+
+
+def _olvidar(eid: str) -> None:
+    d = propios()
+    if d.pop(eid, None) is not None:
+        _guardar_propios(d)
+
+
+def _mcp(herramienta: str, args: dict, token: str):
+    return gmcp.llamar("calendar", herramienta, args, token)
+
+
 # ---------- Lectura ----------
+
+def _calendarios(token: str) -> list[dict]:
+    cals, pagina = [], None
+    for _ in range(10):
+        r = _mcp("list_calendars", {"pageSize": 250, "pageToken": pagina}, token)
+        cals += r.get("calendars") or []
+        pagina = r.get("nextPageToken")
+        if not pagina:
+            break
+    return cals
+
+
+def _eventos(token: str, cal_id: str, ini: datetime, fin: datetime) -> list[dict]:
+    out, pagina = [], None
+    for _ in range(5):
+        r = _mcp("list_events", {"calendarId": cal_id, "startTime": ini.strftime("%Y-%m-%dT%H:%M:%S"),
+                                 "endTime": fin.strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": TZ.key,
+                                 "orderBy": "startTime", "pageSize": 250, "pageToken": pagina}, token)
+        out += r.get("events") or []
+        pagina = r.get("nextPageToken")
+        if not pagina:
+            break
+    return out
+
 
 def agenda(dias: int = 0, hoy: date | None = None) -> list[dict]:
     hoy = hoy or datetime.now(TZ).date()
     token = _access_token()
     ini = datetime.combine(hoy, datetime.min.time(), TZ)
     fin = ini + timedelta(days=dias + 1)
-    cals = _api("GET", "/users/me/calendarList", token, {"minAccessRole": "reader"})["items"]
+    mios = propios()
     eventos = []
-    for cal in cals:
-        if not cal.get("selected") and not cal.get("primary"):
-            continue
-        res = _api("GET", f"/calendars/{urllib.parse.quote(cal['id'])}/events", token, {
-            "timeMin": ini.isoformat(), "timeMax": fin.isoformat(), "singleEvents": "true",
-            "orderBy": "startTime", "maxResults": 100})
-        for e in res.get("items", []):
-            if e.get("status") == "cancelled":
+    for cal in _calendarios(token):  # el MCP no dice cuáles están ocultos: los filtra calendar_view (agenda.json)
+        for e in _eventos(token, cal["id"], ini, fin):
+            if e.get("status") == "cancelled" or "start" not in e:
                 continue
-            s, f = e["start"], e["end"]
+            s, f = e["start"], e.get("end") or e["start"]
             todo_el_dia = "date" in s
             eventos.append({
-                "id": e["id"], "calendario": cal.get("summaryOverride") or cal.get("summary"),
-                "titulo": e.get("summary", "(sin título)"), "lugar": e.get("location", ""),
+                "id": e["id"], "calendario": cal.get("summary") or cal["id"],
+                "titulo": e.get("summary") or "(sin título)", "lugar": e.get("location", ""),
                 "dia": s.get("date") or datetime.fromisoformat(s["dateTime"]).astimezone(TZ).date().isoformat(),
                 # último día que ocupa (en Google el final de los de día completo es exclusivo)
                 "hasta": (date.fromisoformat(f["date"]) - timedelta(days=1)).isoformat() if todo_el_dia
                          else datetime.fromisoformat(f["dateTime"]).astimezone(TZ).date().isoformat(),
                 "inicio": None if todo_el_dia else datetime.fromisoformat(s["dateTime"]).astimezone(TZ).strftime("%H:%M"),
                 "fin": None if todo_el_dia else datetime.fromisoformat(f["dateTime"]).astimezone(TZ).strftime("%H:%M"),
-                "de_jarvis": e.get("extendedProperties", {}).get("private", {}).get("jarvis") == "1",
+                "de_jarvis": e["id"] in mios,
             })
     eventos = [e for e in eventos if e["hasta"] >= hoy.isoformat()]  # descarta los que ya terminaron
     eventos.sort(key=lambda e: (e["dia"], e["inicio"] or ""))
@@ -232,45 +287,72 @@ def agenda(dias: int = 0, hoy: date | None = None) -> list[dict]:
 def _cuando(args) -> dict:
     if args.dia:
         d = date.fromisoformat(args.dia)
-        return {"start": {"date": d.isoformat()}, "end": {"date": (d + timedelta(days=1)).isoformat()}}
+        return {"allDay": True, "startTime": f"{d.isoformat()}T00:00:00",
+                "endTime": f"{(d + timedelta(days=1)).isoformat()}T00:00:00", "timeZone": TZ.key}
     if not (args.inicio and args.fin):
         raise Error("Indica --dia, o --inicio y --fin (AAAA-MM-DDTHH:MM).")
-    i, f = (datetime.fromisoformat(x).replace(tzinfo=TZ) for x in (args.inicio, args.fin))
+    i, f = (datetime.fromisoformat(x).replace(tzinfo=None, second=0, microsecond=0) for x in (args.inicio, args.fin))
     if f <= i:
         raise Error("El fin debe ser posterior al inicio.")
-    return {"start": {"dateTime": i.isoformat(), "timeZone": TZ.key},
-            "end": {"dateTime": f.isoformat(), "timeZone": TZ.key}}
+    return {"allDay": False, "startTime": i.strftime("%Y-%m-%dT%H:%M:%S"), "endTime": f.strftime("%Y-%m-%dT%H:%M:%S"),
+            "timeZone": TZ.key}
 
 
-def _evento_propio(token: str, eid: str) -> dict:
-    e = _api("GET", f"/calendars/primary/events/{urllib.parse.quote(eid)}", token)
-    if e.get("extendedProperties", {}).get("private", {}).get("jarvis") != "1":
+def _evento_propio(eid: str) -> None:
+    if eid not in propios():
         raise Error(f"Ese evento no lo creó {ajustes.asistente()}: no puedo modificarlo ni borrarlo.")
-    return e
 
 
 def crear(args):
     token = _access_token()
-    body = {"summary": args.titulo, "description": args.descripcion or "", "location": args.lugar or "",
-            "extendedProperties": MARCA, "attendees": [], **_cuando(args)}
-    e = _api("POST", "/calendars/primary/events", token, {"sendUpdates": "none"}, body)
-    print(json.dumps({"ok": True, "id": e["id"], "titulo": e["summary"], "enlace": e.get("htmlLink")}, ensure_ascii=False))
+    c = _cuando(args)
+    if not c["allDay"]:
+        c.pop("allDay")
+    e = _mcp("create_event", {"summary": args.titulo, "description": args.descripcion or None,
+                              "location": args.lugar or None, "notificationLevel": "NONE", **c}, token)
+    if not e.get("id"):
+        raise Error(f"Google no devolvió el evento creado: {str(e)[:150]}")
+    _apuntar(e["id"])
+    print(json.dumps({"ok": True, "id": e["id"], "titulo": e.get("summary", args.titulo), "enlace": e.get("htmlLink")},
+                     ensure_ascii=False))
 
 
 def mover(args):
+    _evento_propio(args.id)
     token = _access_token()
-    e = _evento_propio(token, args.id)
-    e.update(_cuando(args))
-    e["attendees"] = []
-    _api("PUT", f"/calendars/primary/events/{urllib.parse.quote(args.id)}", token, {"sendUpdates": "none"}, e)
+    _mcp("update_event", {"eventId": args.id, "notificationLevel": "NONE", **_cuando(args)}, token)
     print(json.dumps({"ok": True, "id": args.id}, ensure_ascii=False))
 
 
 def borrar(args):
+    _evento_propio(args.id)
     token = _access_token()
-    _evento_propio(token, args.id)
-    _api("DELETE", f"/calendars/primary/events/{urllib.parse.quote(args.id)}", token, {"sendUpdates": "none"})
+    try:
+        _mcp("delete_event", {"eventId": args.id, "notificationLevel": "NONE"}, token)
+    except gmcp.Confirmar:
+        raise Error("Google pide tu confirmación para borrar eventos y desde aquí no se puede dar: bórralo tú en "
+                    "Google Calendar.")
+    _olvidar(args.id)
     print(json.dumps({"ok": True, "id": args.id, "borrado": True}, ensure_ascii=False))
+
+
+def migrar_marcas() -> int:
+    """Una sola vez al actualizar: apunta en el registro los eventos que Jarvis marcó con jarvis=1 cuando usaba la API
+    REST (el MCP no deja leer esa marca). No es un agente: lo lanza el usuario o `bin/pos actualizar`."""
+    token = _access_token()
+    d, pagina = propios(), None
+    desde = (datetime.now(TZ) - timedelta(days=400)).isoformat()
+    for _ in range(20):
+        r = _api("GET", "/calendars/primary/events", token, {
+            "privateExtendedProperty": "jarvis=1", "timeMin": desde, "maxResults": 250, "showDeleted": "false",
+            **({"pageToken": pagina} if pagina else {})})
+        for e in r.get("items", []):
+            d.setdefault(e["id"], (e.get("created") or date.today().isoformat())[:10])
+        pagina = r.get("nextPageToken")
+        if not pagina:
+            break
+    _guardar_propios(d)
+    return len(d)
 
 
 def main():
@@ -295,10 +377,13 @@ def main():
         p.add_argument("--fin")
     b = sub.add_parser("borrar")
     b.add_argument("--id", required=True)
+    sub.add_parser("migrar-marcas")
     args = ap.parse_args()
     try:
         if args.cmd == "auth":
             sys.exit(0 if auth(args.abrir, args.espera, args.cuenta) else 2)
+        elif args.cmd == "migrar-marcas":
+            print(json.dumps({"ok": True, "propios": migrar_marcas()}, ensure_ascii=False))
         elif args.cmd == "agenda":
             print(json.dumps(agenda(args.dias), ensure_ascii=False, indent=1))
         else:

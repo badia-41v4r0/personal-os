@@ -70,7 +70,7 @@ class SettingsIn(BaseModel):
 
 
 @router.put("/exercises/{eid}/settings")
-def put_settings(eid: str, body: SettingsIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def put_settings(eid: str, body: SettingsIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     grupos = set(gym_stats._reglas()["grupos"])
     for lst in (body.principales, body.secundarios):
         if lst is not None and not set(lst) <= grupos:
@@ -95,7 +95,7 @@ class AliasIn(BaseModel):
 
 
 @router.post("/exercises/aliases")
-def add_alias(body: AliasIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_alias(body: AliasIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     alias = gym_stats.norm(body.nombre)
     if gym_stats.slug(alias) == body.exercise_id:
         raise HTTPException(422, "Ese nombre ya corresponde a ese ejercicio")
@@ -108,7 +108,7 @@ def add_alias(body: AliasIn, p: Principal = Depends(require_admin), db: Session 
 
 
 @router.delete("/exercises/aliases/{alias}")
-def del_alias(alias: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def del_alias(alias: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = db.get(GymExerciseAlias, alias)
     if not a:
         raise HTTPException(404, "Alias no encontrado")
@@ -133,7 +133,7 @@ class RecoveryIn(BaseModel):
 
 
 @router.get("/recovery")
-def recovery(db: Session = Depends(get_db)):
+def recovery(db: Session = Depends(get_db, scope="function")):
     c = contexto(db)
     zonas = gc.molestias(c["perfil"], c["logs"], hoy())
     r = gc.recuperacion(c["sesiones"], c["logs"], hoy(), zonas)
@@ -143,7 +143,7 @@ def recovery(db: Session = Depends(get_db)):
 
 
 @router.post("/recovery")
-def post_recovery(body: RecoveryIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def post_recovery(body: RecoveryIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = _fecha(body.fecha)
     if f > hoy().isoformat():
         raise HTTPException(422, "No se pueden registrar sensaciones de días futuros")
@@ -163,7 +163,7 @@ def post_recovery(body: RecoveryIn, p: Principal = Depends(require_admin), db: S
 
 
 @router.delete("/recovery/{fecha}")
-def del_recovery(fecha: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def del_recovery(fecha: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     l = db.scalar(select(GymRecoveryLog).where(GymRecoveryLog.date == _fecha(fecha)))
     if not l:
         raise HTTPException(404, "No hay registro ese día")
@@ -201,17 +201,17 @@ def crear_pausa(db: Session, body: PauseIn, actor: str) -> dict:
 
 
 @router.get("/pauses")
-def get_pauses(db: Session = Depends(get_db)):
+def get_pauses(db: Session = Depends(get_db, scope="function")):
     return gym.pausas(db)[::-1]
 
 
 @router.post("/pauses")
-def post_pause(body: PauseIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def post_pause(body: PauseIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return crear_pausa(db, body, p.name)
 
 
 @router.post("/pauses/{pid}/end")
-def end_pause(pid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def end_pause(pid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Termina hoy una pausa en curso (o ayer, si empezó antes de hoy y hoy ya entrenas)."""
     x = db.get(GymPause, pid)
     if x is None:
@@ -225,7 +225,7 @@ def end_pause(pid: int, p: Principal = Depends(require_admin), db: Session = Dep
 
 
 @router.delete("/pauses/{pid}")
-def delete_pause(pid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def delete_pause(pid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     x = db.get(GymPause, pid)
     if x is None:
         raise HTTPException(404, "Pausa no encontrada")
@@ -238,7 +238,7 @@ def delete_pause(pid: int, p: Principal = Depends(require_admin), db: Session = 
 # ---------- calendario ----------
 
 @router.get("/calendar")
-def calendar(desde: str | None = None, hasta: str | None = None, db: Session = Depends(get_db)):
+def calendar(desde: str | None = None, hasta: str | None = None, db: Session = Depends(get_db, scope="function")):
     h = hoy()
     d0 = date.fromisoformat(_fecha(desde)) if desde else h - timedelta(days=h.weekday())
     d1 = date.fromisoformat(_fecha(hasta)) if hasta else d0 + timedelta(days=6)
@@ -273,7 +273,7 @@ def _propuesta(db: Session, fecha: str | None = None, nombre: str | None = None)
 
 
 @router.get("/recommendations")
-def recommendations(fecha: str | None = None, nombre: str | None = None, db: Session = Depends(get_db)):
+def recommendations(fecha: str | None = None, nombre: str | None = None, db: Session = Depends(get_db, scope="function")):
     if bool(fecha) != bool(nombre):
         raise HTTPException(422, "Indica fecha y nombre, o ninguno")
     prop, c = _propuesta(db, fecha and _fecha(fecha), nombre)
@@ -326,7 +326,7 @@ def crear_plan(db: Session, fecha: str, nombre: str, ejercicios: list[dict], jus
 
 
 @router.post("/recommendations/{rid}/accept")
-def accept(rid: str, body: AcceptIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def accept(rid: str, body: AcceptIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if rid == "siguiente":
         prop, _ = _propuesta(db)
         if not prop:
@@ -363,7 +363,7 @@ def accept(rid: str, body: AcceptIn, p: Principal = Depends(require_admin), db: 
 
 
 @router.post("/recommendations/{rid}/reject")
-def reject(rid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def reject(rid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if rid.isdigit():
         return decide(int(rid), "rechazada", p, db)
     raise HTTPException(422, "Solo se rechazan propuestas del entrenador; el resto simplemente no se aceptan")
@@ -423,7 +423,7 @@ class PlanIn(BaseModel):
 
 
 @router.get("/plans")
-def plans(desde: str | None = None, hasta: str | None = None, todas: bool = False, db: Session = Depends(get_db)):
+def plans(desde: str | None = None, hasta: str | None = None, todas: bool = False, db: Session = Depends(get_db, scope="function")):
     c = contexto(db)
     ses = {s.id: s for s in c["sesiones"]}
     out = []
@@ -436,7 +436,7 @@ def plans(desde: str | None = None, hasta: str | None = None, todas: bool = Fals
 
 
 @router.post("/plans")
-def create_plan(body: PlanIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create_plan(body: PlanIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = _fecha(body.fecha)
     if f < hoy().isoformat():
         raise HTTPException(422, "No se puede planificar en el pasado")
@@ -461,7 +461,7 @@ def _plan(db: Session, pid: str) -> GymPlannedSession:
 
 
 @router.get("/plans/{pid}")
-def plan(pid: str, db: Session = Depends(get_db)):
+def plan(pid: str, db: Session = Depends(get_db, scope="function")):
     pl = _plan(db, pid)
     c = contexto(db)  # antes de leer: sincroniza la asociación automática con Gym.md
     vs = list(db.scalars(select(GymPlannedVersion).where(GymPlannedVersion.planned_id == pid).order_by(GymPlannedVersion.version)))
@@ -485,7 +485,7 @@ class PlanPatch(BaseModel):
 
 
 @router.patch("/plans/{pid}")
-def patch_plan(pid: str, body: PlanPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def patch_plan(pid: str, body: PlanPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     pl = _plan(db, pid)
     if body.version_base is not None and body.version_base != pl.current_version:
         raise HTTPException(409, "La planificación ha cambiado desde que la abriste. Recárgala.")
@@ -526,7 +526,7 @@ class LinkIn(BaseModel):
 
 
 @router.post("/plans/{pid}/link")
-def link_plan(pid: str, body: LinkIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def link_plan(pid: str, body: LinkIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Asociación manual con un entreno de Gym.md (o quitarla). Una asociación manual no la cambia el sistema."""
     pl = _plan(db, pid)
     if body.workout_id:
@@ -638,7 +638,7 @@ def routine_d(db: Session, r: GymRoutine, versiones: bool = False) -> dict:
 
 
 @router.get("/routines")
-def routines(db: Session = Depends(get_db)):
+def routines(db: Session = Depends(get_db, scope="function")):
     return [routine_d(db, r) for r in db.scalars(select(GymRoutine).order_by(GymRoutine.status, GymRoutine.updated_at.desc()))]
 
 
@@ -650,7 +650,7 @@ class RoutineIn(BaseModel):
 
 
 @router.post("/routines")
-def create_routine(body: RoutineIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create_routine(body: RoutineIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if body.spec is None and not body.desde_historial:
         raise HTTPException(422, "Indica la rutina o créala a partir de tu historial")
     spec = _spec(body.spec) if body.spec else gc.rutina_desde_historial(sesiones(correcciones(db)))
@@ -673,7 +673,7 @@ def _routine(db: Session, rid: str) -> GymRoutine:
 
 
 @router.get("/routines/{rid}")
-def routine(rid: str, db: Session = Depends(get_db)):
+def routine(rid: str, db: Session = Depends(get_db, scope="function")):
     return routine_d(db, _routine(db, rid), True)
 
 
@@ -698,7 +698,7 @@ def nueva_version(db: Session, r: GymRoutine, spec: dict, autor: str, motivo: st
 
 
 @router.patch("/routines/{rid}")
-def patch_routine(rid: str, body: RoutinePatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def patch_routine(rid: str, body: RoutinePatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = _routine(db, rid)
     if body.version_base is not None and body.version_base != r.current_version:
         raise HTTPException(409, "La rutina ha cambiado desde que la abriste. Recárgala.")
@@ -729,7 +729,7 @@ def patch_routine(rid: str, body: RoutinePatch, p: Principal = Depends(require_a
 
 
 @router.post("/routines/{rid}/duplicate")
-def duplicate_routine(rid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def duplicate_routine(rid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = _routine(db, rid)
     cur = db.scalar(select(GymRoutineVersion).where(GymRoutineVersion.routine_id == rid, GymRoutineVersion.version == r.current_version))
     n = GymRoutine(id=str(uuid.uuid4()), name=f"{r.name} (copia)", status="draft", created_by=p.name)
@@ -747,7 +747,7 @@ class RestoreIn(BaseModel):
 
 
 @router.post("/routines/{rid}/restore/{version}")
-def restore_routine(rid: str, version: int, body: RestoreIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def restore_routine(rid: str, version: int, body: RestoreIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = _routine(db, rid)
     v = db.scalar(select(GymRoutineVersion).where(GymRoutineVersion.routine_id == rid, GymRoutineVersion.version == version))
     if not v:
@@ -787,7 +787,7 @@ def evaluar(db: Session, ses) -> None:
 
 @router.get("/coach/decisions")
 def decisions(estado: str | None = None, ejercicio: str | None = None, limite: int = Query(100, ge=1, le=500),
-              db: Session = Depends(get_db)):
+              db: Session = Depends(get_db, scope="function")):
     evaluar(db, sesiones(correcciones(db)))
     q = select(GymCoachDecision)
     if estado:
@@ -816,7 +816,7 @@ class DecisionIn(BaseModel):
 
 
 @router.post("/coach/decisions")
-def create_decision(body: DecisionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create_decision(body: DecisionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     d = GymCoachDecision(scope=body.alcance, target=body.objetivo_de, exercise_id=body.ejercicio_id, kind=body.tipo,
                          situation=body.situacion, evidence=body.datos, recommendation=body.recomendacion,
                          reason=body.motivo, expected=body.resultado_esperado,
@@ -870,12 +870,12 @@ def decide(did: int, estado: str, p: Principal, db: Session, confirmar: bool = F
 
 
 @router.post("/coach/decisions/{did}/accept")
-def accept_decision(did: int, body: DecideIn | None = None, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def accept_decision(did: int, body: DecideIn | None = None, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return decide(did, "aceptada", p, db, bool(body and body.confirmar))
 
 
 @router.post("/coach/decisions/{did}/reject")
-def reject_decision(did: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def reject_decision(did: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return decide(did, "rechazada", p, db)
 
 
@@ -921,7 +921,7 @@ def report_d(r: GymReport, full: bool = False) -> dict:
 
 
 @router.get("/reports")
-def reports(tipo: str | None = Query(None, pattern="^(semanal|mensual)$"), db: Session = Depends(get_db)):
+def reports(tipo: str | None = Query(None, pattern="^(semanal|mensual)$"), db: Session = Depends(get_db, scope="function")):
     """Asegura los informes de los periodos ya cerrados (8 semanas y 3 meses) y los lista. Sin duplicados:
     uno por tipo y periodo (restricción única)."""
     ses = sesiones(correcciones(db))
@@ -946,7 +946,7 @@ def reports(tipo: str | None = Query(None, pattern="^(semanal|mensual)$"), db: S
 
 
 @router.get("/reports/{rid}")
-def report(rid: int, db: Session = Depends(get_db)):
+def report(rid: int, db: Session = Depends(get_db, scope="function")):
     r = db.get(GymReport, rid)
     if not r:
         raise HTTPException(404, "Informe no encontrado")
@@ -959,7 +959,7 @@ class GenerateIn(BaseModel):
 
 
 @router.post("/reports/generate")
-def generate(body: GenerateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def generate(body: GenerateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     d0, d1 = _periodo(body.tipo, date.fromisoformat(_fecha(body.desde)))
     if d0 > hoy():
         raise HTTPException(422, "Ese periodo aún no ha empezado")
@@ -1064,7 +1064,7 @@ def import_d(i: GymImport) -> dict:
 
 
 @router.post("/import/hevy")
-def import_hevy(body: ImportIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def import_hevy(body: ImportIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if body.telegram:
         f = inbox_telegram() / body.telegram
         if not f.is_file() or f.is_symlink() or f.resolve().parent != inbox_telegram().resolve() or not _es_hevy(f):
@@ -1078,14 +1078,14 @@ def import_hevy(body: ImportIn, p: Principal = Depends(require_admin), db: Sessi
 
 
 @router.get("/imports")
-def imports(db: Session = Depends(get_db)):
+def imports(db: Session = Depends(get_db, scope="function")):
     return {"importaciones": [import_d(i) for i in db.scalars(select(GymImport).order_by(GymImport.id.desc()).limit(30))],
             "telegram": csv_telegram(db), "bandeja": str(inbox_telegram().relative_to(ROOT)) if inbox_telegram().is_relative_to(ROOT) else "",
             "trazas": db.query(GymHevyWorkout).count()}
 
 
 @router.post("/import/{iid}/apply")
-def apply_import(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def apply_import(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Añade a Gym.md solo las sesiones nuevas que se vieron en la vista previa (escritura atómica) y guarda la
     trazabilidad de todos los entrenos del CSV (id externo, duración y filas originales)."""
     imp = db.get(GymImport, iid)
@@ -1175,7 +1175,7 @@ def coach_session(db: Session, p: Principal, crear: bool = True) -> ChatSession 
 
 
 @router.get("/coach")
-def coach(p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def coach(p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     from .sessions import _sess
     s = coach_session(db, p, crear=p.user.role == "admin")
     return {"session": _sess(s) if s else None,

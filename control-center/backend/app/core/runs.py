@@ -34,7 +34,7 @@ TZ = ZoneInfo(TZ_NAME)
 NS = uuid.UUID("6f2f3f2e-0d3e-4b49-9d1e-7a3b6c1a5e10")
 AGENT_FILES = {"jarvis": "control-center/agents/jarvis.md", "finanzas": "control-center/agents/finanzas.md",
                "memoria": "control-center/agents/memoria.md", "agenda": "control-center/agents/agenda.md", "salud": "control-center/agents/salud.md",
-               "objetivos": "control-center/agents/objetivos.md", "estilo": "control-center/agents/estilo.md", "ocio": "control-center/agents/ocio.md", "conocimiento": "control-center/agents/conocimiento.md",
+               "objetivos": "control-center/agents/objetivos.md", "estilo": "control-center/agents/estilo.md", "ocio": "control-center/agents/ocio.md", "compras": "control-center/agents/compras.md", "conocimiento": "control-center/agents/conocimiento.md",
                "entrenador": "agent/.claude/agents/entrenador.md", "carrera": "control-center/agents/carrera.md", "rutina": "control-center/agents/rutina.md", "tutor": "control-center/agents/tutor.md"}
 SECCION = " (apartado)"
 SILENCIO = "SILENCIO"

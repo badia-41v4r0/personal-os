@@ -24,8 +24,10 @@ from .modules import home as home_module
 from .modules import education as education_module
 from .modules import calendar_view as calendar_module
 from .modules import applications as applications_module
+from .modules import a_medida as a_medida_module
 from .modules import personal as personal_module
 from .modules import ocio as ocio_module
+from .modules import compras as compras_module
 from .gym import router as gym_router
 from .gym_plan import router as gym_plan_router
 from .vault import router as vault_router
@@ -54,7 +56,13 @@ async def lifespan(_: FastAPI):
         main_session.start()
     sessions.recover()
     constructor.recover()
-    notify_task = asyncio.create_task(notifications.loop()) if not vista_previa else asyncio.create_task(asyncio.sleep(0))
+    if not vista_previa:
+        from .modules import applications
+        applications.recuperar()  # solicitudes de empleo cortadas por el reinicio y la cola pendiente
+        a_medida_module.recuperar()
+    # En las pruebas (CC_MONITOR=0) tampoco: su bucle recoge las órdenes de los timers y competía con las pruebas que lo hacen
+    periodicos = os.environ.get("CC_MONITOR", "1") == "1" and not vista_previa
+    notify_task = asyncio.create_task(notifications.loop()) if periodicos else asyncio.create_task(asyncio.sleep(0))
     vc_task = None
     if os.environ.get("CC_MONITOR", "1") == "1" and not vista_previa:
         monitor.start()
@@ -103,9 +111,11 @@ app.include_router(finance_module.router)
 app.include_router(banco_module.router)
 app.include_router(personal_module.router)
 app.include_router(ocio_module.router)
+app.include_router(compras_module.router)
 app.include_router(education_module.router)
 app.include_router(calendar_module.router)
 app.include_router(applications_module.router)
+app.include_router(a_medida_module.router)
 extensiones.cargar(app)  # módulos propios de esta instalación (app/privado/, no se publica)
 
 

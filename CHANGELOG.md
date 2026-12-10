@@ -6,6 +6,78 @@ sea 0.x, una versión menor (0.**2**.0) puede traer cambios que pidan hacer algo
 
 ## [Sin publicar]
 
+## [0.1.5] — 2026-12-10
+
+### Novedades
+
+- **Gmail y Google Calendar por los servidores MCP de Google.** Google exige a los agentes de IA usar sus servidores
+  MCP en vez de la API desde el 1/2/2027, y Personal OS ya lo hace: leer correo, borradores, la agenda y los eventos
+  de Jarvis van por ahí. El correo usa el endpoint de Google que ni siquiera tiene enviar. Los eventos de Jarvis se
+  apuntan en `secrets/gcal-propios.json` (el MCP no guarda la marca dentro del evento). Si Google pide tu confirmación
+  para borrar un evento, Jarvis te avisa y lo borras tú. Guía: `docs/google-mcp.md`.
+- **Compras: tu lista de cosas por comprar.** Nuevo apartado con carpetas y subcarpetas a tu gusto (Airsoft; Ropa →
+  Gym, Outfit verano; Muebles…). Cada cosa lleva enlace, foto, precio, cantidad, talla, tienda, prioridad y estado
+  (pendiente, comprado, descartado). Pegas el enlace y se rellena lo que publique la tienda (muchas grandes no lo
+  dejan; entonces, a mano). La foto también puedes subirla tú (del ordenador, de la cámara del móvil o pegándola
+  con Ctrl+V); las grandes se reducen antes de subirlas. Cada carpeta suma lo pendiente suyo y de sus subcarpetas. Se mueve arrastrando y, al
+  comprar algo, puedes apuntarlo en Estilo de vida por la garantía. Tiene su asistente, y Jarvis puede apuntar cosas
+  («apúntame unas botas en Airsoft»), pero te pregunta antes de crear una carpeta nueva.
+- **«Hazla a mano» ya viene preparada.** Cuando una solicitud no se puede automatizar (captcha, «Solicitud sencilla»
+  de LinkedIn, oferta que no se encuentra…), Jarvis encarga igualmente el CV y la carta a medida y unas respuestas a
+  las preguntas típicas de esa oferta (las comprueba el mismo verificador). En la solicitud tienes el enlace al
+  formulario, los documentos para descargar, tus datos y las respuestas con un botón de copiar, y «Ya la he enviado»
+  para pasar la candidatura a aplicada con su seguimiento.
+- **Solicitudes en webs de empleo que piden cuenta (Workday, SuccessFactors, Taleo…).** Si lo activas en Carrera →
+  Perfil para solicitudes, Jarvis crea la cuenta con tu email y una contraseña que genera y guarda el Host Agent (el
+  agente nunca la ve), confirma el correo de verificación leyendo tu Gmail (solo recibe el enlace o el código de ese
+  portal) y avanza por las páginas del formulario. Solo puede pulsar botones que avanzan o entran (Siguiente, Crear
+  cuenta…): el envío sigue siendo tuyo al aprobar, y en la revisión ves también lo que se guardó en las páginas
+  anteriores. Las cuentas y sus contraseñas están en Carrera → Cuentas en portales de empleo. Si hay captcha, pasa a
+  «Hazla a mano» con todo preparado.
+- **CV maestro a partir de varios CV.** En Carrera eliges qué CV usar (todos marcados por defecto) y Jarvis los
+  junta: un mismo puesto queda una sola vez con todos sus logros, sin repetidos. Si dos CV no coinciden (fechas,
+  cargo…), gana el más reciente y verás la lista de conflictos para revisarla. Al volver a sacarlo, lo que ya
+  corregiste a mano en el maestro se conserva (casilla «Conservar lo que ya tengo»).
+- **Solicitar ofertas vistas en LinkedIn.** Pega el enlace de la oferta (o usa el del radar): Jarvis lee su ficha
+  pública y busca el formulario en la web de empleo de la empresa (Greenhouse, Lever, Ashby, Workable, SmartRecruiters,
+  Personio, Recruitee y, si no está ahí, con búsqueda web). El ordenador aislado solo podrá abrir ese dominio. Si la
+  oferta es de «Solicitud sencilla», está cerrada o la web pide crear una cuenta, verás «Hazla a mano» con el motivo.
+- **Radar de ofertas más fino.** Lee la ficha pública de las ofertas que prometen: descarta las cerradas, sabe si son en
+  remoto (y no les resta por la ciudad), puntúa también por la descripción y marca las que solo se pueden solicitar en
+  LinkedIn. Nuevo botón **Solicitar** en cada oferta de Carrera.
+- **Tableros de empresas en el radar.** Añade en `Sistema/ofertas.md` una sección «Tableros» (`- greenhouse: anthropic`)
+  y el radar seguirá directamente las ofertas de esas empresas, con el enlace al formulario.
+
+- **CV y carta a medida para cada oferta.** En Carrera → CV maestro, sácalo de tu PDF, revísalo y guárdalo: es la única
+  fuente. Después, cada candidatura (y «Solicitar» en el radar) prepara un CV adaptado a la oferta y una carta en su
+  idioma; un verificador marca en rojo lo que no salga de tu CV maestro (empresas, fechas, cifras, habilidades…). Los
+  revisas, los editas y, al aprobarlos, se generan en PDF y se adjuntan a la solicitud.
+
+### Al actualizar
+
+- **Google (Gmail y Calendar):** en Google Cloud Console activa las API **Gmail MCP** y **Google Calendar MCP** y
+  marca tu cliente OAuth como **«Use this client for an AI-powered agent»** (`docs/google-mcp.md`). Después, una vez,
+  `python3 collectors/gcal.py migrar-marcas` para que Jarvis siga reconociendo los eventos que ya había creado.
+  Y aprueba en Google que lea tu correo y escriba en tu calendario: `python3 collectors/gmcp.py aprobar` (y
+  `--cuenta secundaria` si la tienes) y `python3 collectors/gmcp.py aprobar --calendario`, eligiendo «Always allow
+  this tool». Borrar eventos pedirá tu confirmación en Google cada vez: Jarvis te avisa y lo borras tú.
+- Compras viene activo en instalaciones nuevas. Si ya habías elegido tus módulos, actívalo en Ajustes → Módulos.
+- Para los PDF a medida hace falta **Typst** en el PC (`sudo pacman -S typst` en Arch, o el paquete de tu distribución).
+- Las cuentas en portales de empleo están **desactivadas** hasta que marques la casilla en Carrera → Perfil para
+  solicitudes (el email del perfil tiene que ser el de tu Gmail conectado, para leer la verificación).
+- Si quieres seguir tableros de empresas, añade a tu `Jarvis/Sistema/ofertas.md` la sección `## Tableros (ats: nombre
+  corto de la empresa)` (está en la plantilla). Sin ella, el radar funciona como antes.
+
+### Arreglos
+
+- **El panel se quedaba colgado al pulsar «Sacarlo de mi CV»** (y, con mala suerte, cuando dos acciones se
+  auditaban a la vez). La auditoría ya solo bloquea al guardar, nunca a mitad de una petición.
+- **Las solicitudes de empleo ya no se quedan «en cola» para siempre.** La preparación arrancaba antes de que la
+  solicitud estuviera guardada y moría sin avisar; como solo se admitía una a la vez, bloqueaba todas las demás.
+  Ahora hay una **cola**: pide varias y se preparan de una en una (verás su puesto en la cola). Las que se cortan al
+  reiniciar se reintentan solas.
+
+
 ## [0.1.4] — 2026-11-26
 
 ### Novedades

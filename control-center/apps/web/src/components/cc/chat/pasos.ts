@@ -5,7 +5,7 @@ const AREAS: [string, string][] = [
   ["memory", "tu memoria"], ["tasks", "tus tareas"], ["task", "tus tareas"], ["agenda", "tu agenda"], ["calendar", "tu calendario"],
   ["uni", "la uni"], ["gym", "el gimnasio"], ["mail", "tu correo"], ["finance", "tus finanzas"], ["career", "tus candidaturas"],
   ["health", "tu salud"], ["goals", "tus objetivos"], ["goal", "tus objetivos"], ["habits", "tus hábitos"], ["habit", "tus hábitos"],
-  ["lifestyle", "tu estilo de vida"], ["ocio", "tu ocio"], ["note", "tus notas"], ["day", "tu día"],
+  ["lifestyle", "tu estilo de vida"], ["ocio", "tu ocio"], ["compras", "tu lista de la compra"], ["note", "tus notas"], ["day", "tu día"],
 ];
 
 const area = (nombre: string) => AREAS.find(([p]) => nombre === p || nombre.startsWith(`${p}.`))?.[1];

@@ -22,7 +22,7 @@ tailscale serve --bg --https=10000 http://127.0.0.1:8770
 | `CC_HOSTAGENT_TOKEN` | Secreto compartido backend ↔ Host Agent (≥ 32 caracteres) |
 | `CC_ALLOWED_ORIGINS` | Orígenes permitidos (CSRF y WebSocket): la URL de Tailscale y `http://127.0.0.1:8770` |
 | `CC_COOKIE_SECURE` | `1` en producción (HTTPS de Tailscale) |
-| `CC_MONITOR` | `0` desactiva el muestreo y las políticas (solo pruebas) |
+| `CC_MONITOR` | `0` desactiva el muestreo, las políticas y el bucle de avisos (solo pruebas) |
 
 ## Servicios (systemd de usuario)
 | Unidad | Qué hace |

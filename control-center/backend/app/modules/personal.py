@@ -62,12 +62,12 @@ class StatusIn(BaseModel):
 
 
 @router.get("/goals")
-def goals(db: Session = Depends(get_db)):
+def goals(db: Session = Depends(get_db, scope="function")):
     return [goal_view(db, g) for g in db.scalars(select(Goal).order_by(Goal.status, Goal.id))]
 
 
 @router.post("/goals")
-def add_goal(body: GoalIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_goal(body: GoalIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     g = Goal(title=body.titulo, area=body.area, horizon=body.horizonte, target_date=body.fecha, why=body.porque)
     db.add(g)
     db.flush()
@@ -77,7 +77,7 @@ def add_goal(body: GoalIn, p: Principal = Depends(require_admin), db: Session = 
 
 
 @router.post("/goals/{gid}/milestones")
-def add_milestone(gid: int, body: TitleIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_milestone(gid: int, body: TitleIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if db.get(Goal, gid) is None:
         raise HTTPException(404, "Objetivo no encontrado")
     db.add(Milestone(goal_id=gid, title=body.titulo))
@@ -86,7 +86,7 @@ def add_milestone(gid: int, body: TitleIn, p: Principal = Depends(require_admin)
 
 
 @router.post("/milestones/{mid}/toggle")
-def toggle_milestone(mid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def toggle_milestone(mid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     m = db.get(Milestone, mid)
     if m is None:
         raise HTTPException(404, "Hito no encontrado")
@@ -96,7 +96,7 @@ def toggle_milestone(mid: int, p: Principal = Depends(require_admin), db: Sessio
 
 
 @router.post("/goals/{gid}/status")
-def goal_status(gid: int, body: StatusIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def goal_status(gid: int, body: StatusIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     g = db.get(Goal, gid)
     if g is None:
         raise HTTPException(404, "Objetivo no encontrado")
@@ -128,7 +128,7 @@ class DayIn(BaseModel):
 
 
 @router.get("/habits")
-def habits(db: Session = Depends(get_db)):
+def habits(db: Session = Depends(get_db, scope="function")):
     hoy, out = date.today(), []
     for h in db.scalars(select(Habit).where(Habit.active.is_(True)).order_by(Habit.id)):
         days = set(db.scalars(select(HabitLog.day).where(HabitLog.habit_id == h.id)))
@@ -138,7 +138,7 @@ def habits(db: Session = Depends(get_db)):
 
 
 @router.post("/habits")
-def add_habit(body: HabitIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_habit(body: HabitIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if db.scalar(select(Habit).where(Habit.name == body.nombre)):
         raise HTTPException(409, "Ya existe ese hábito")
     h = Habit(name=body.nombre)
@@ -149,7 +149,7 @@ def add_habit(body: HabitIn, p: Principal = Depends(require_admin), db: Session 
 
 
 @router.post("/habits/{hid}/toggle")
-def toggle_habit(hid: int, body: DayIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def toggle_habit(hid: int, body: DayIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if db.get(Habit, hid) is None:
         raise HTTPException(404, "Hábito no encontrado")
     dia = body.dia or date.today().isoformat()
@@ -172,7 +172,7 @@ class HealthIn(BaseModel):
 
 
 @router.get("/health")
-def health(db: Session = Depends(get_db)):
+def health(db: Session = Depends(get_db, scope="function")):
     rows = list(db.scalars(select(HealthLog).order_by(HealthLog.day.desc(), HealthLog.id.desc()).limit(500)))
     series: dict[str, list[dict]] = {}
     for r in reversed(rows):
@@ -181,7 +181,7 @@ def health(db: Session = Depends(get_db)):
 
 
 @router.post("/health")
-def add_health(body: HealthIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_health(body: HealthIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = HealthLog(day=body.dia or date.today().isoformat(), metric=body.metrica, value=body.valor, note=body.nota)
     db.add(r)
     db.flush()
@@ -217,14 +217,15 @@ def _estado(valor: str) -> str:
 
 
 @router.get("/career")
-def career(db: Session = Depends(get_db)):
+def career(db: Session = Depends(get_db, scope="function")):
     ofertas: list[dict] = []
     try:
         vistas = json.loads((get_settings().vault / "Jarvis/Sistema/ofertas-vistas.json").read_text(encoding="utf-8"))
         limite = (date.today() - timedelta(days=14)).isoformat()
         buenas = [o for o in vistas.values() if o.get("visto", "") >= limite and int(o.get("puntos") or 0) >= 2]
         buenas.sort(key=lambda o: (-int(o.get("puntos") or 0), o.get("visto", "")))
-        ofertas = [{k: o.get(k) for k in ("id", "titulo", "empresa", "lugar", "enlace", "puntos", "visto")} for o in buenas[:30]]
+        ofertas = [{k: o.get(k) for k in ("id", "titulo", "empresa", "lugar", "enlace", "puntos", "visto", "modalidad", "externa")}
+                   | {"fuente": o.get("fuente", "linkedin")} for o in buenas[:30]]
     except (OSError, ValueError):
         pass
     apps = [_app(a) for a in db.scalars(select(JobApplication).order_by(JobApplication.updated_at.desc()))]
@@ -232,7 +233,7 @@ def career(db: Session = Depends(get_db)):
 
 
 @router.post("/career/applications")
-def add_application(body: ApplicationIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_application(body: ApplicationIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = JobApplication(company=body.empresa, role=body.puesto, link=body.enlace, status=_estado(body.estado), next_step=body.proximo_paso)
     if a.status == "aplicado":
         a.follow_up = (date.today() + timedelta(days=FOLLOW_UP_DIAS)).isoformat()
@@ -245,7 +246,7 @@ def add_application(body: ApplicationIn, p: Principal = Depends(require_admin), 
 
 
 @router.patch("/career/applications/{aid}")
-def patch_application(aid: int, body: ApplicationPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def patch_application(aid: int, body: ApplicationPatch, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = db.get(JobApplication, aid)
     if a is None:
         raise HTTPException(404, "Candidatura no encontrada")
@@ -266,7 +267,7 @@ def patch_application(aid: int, body: ApplicationPatch, p: Principal = Depends(r
 
 
 @router.delete("/career/applications/{aid}")
-def delete_application(aid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def delete_application(aid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Borra una candidatura (p. ej. duplicada). No se puede si tiene una solicitud del agente en marcha."""
     from ..models import ApplicationRun
     from .applications import ACTIVOS
@@ -277,6 +278,9 @@ def delete_application(aid: int, p: Principal = Depends(require_admin), db: Sess
         raise HTTPException(409, "Tiene una solicitud en marcha: descártala antes de borrar la candidatura")
     for r in db.scalars(select(ApplicationRun).where(ApplicationRun.application_id == aid)):
         db.delete(r)
+    from ..models import TailoredDocs
+    for t in db.scalars(select(TailoredDocs).where(TailoredDocs.application_id == aid)):
+        db.delete(t)
     memory.log_event(db, "career", "application.deleted", f"{a.company}: {a.role}")
     events.audit(db, p.name, "career.application.delete", str(aid))
     db.delete(a)
@@ -383,7 +387,7 @@ def uni_check(clave: str, hecho: bool, actor: str, db: Session) -> dict:
 
 
 @router.post("/education/check")
-def education_check(body: UniCheckIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def education_check(body: UniCheckIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     return uni_check(body.clave, body.hecho, p.name, db)
 
 
@@ -398,13 +402,13 @@ class ItemIn(BaseModel):
 
 
 @router.get("/lifestyle")
-def lifestyle(db: Session = Depends(get_db)):
+def lifestyle(db: Session = Depends(get_db, scope="function")):
     q = select(LifestyleItem).order_by(LifestyleItem.day.is_(None), LifestyleItem.day, LifestyleItem.id)
     return [{"id": i.id, "tipo": i.kind, "titulo": i.title, "dia": i.day, "nota": i.note} for i in db.scalars(q)]
 
 
 @router.post("/lifestyle")
-def add_item(body: ItemIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_item(body: ItemIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     i = LifestyleItem(kind=body.tipo, title=body.titulo, day=body.dia, note=body.nota)
     db.add(i)
     db.flush()
@@ -413,7 +417,7 @@ def add_item(body: ItemIn, p: Principal = Depends(require_admin), db: Session = 
 
 
 @router.delete("/lifestyle/{iid}")
-def del_item(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def del_item(iid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     i = db.get(LifestyleItem, iid)
     if i is None:
         raise HTTPException(404, "No encontrado")

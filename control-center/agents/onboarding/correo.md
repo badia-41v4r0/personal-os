@@ -1,3 +1,3 @@
 ## Apartado: Correo (id `correo`)
 Configuración `correo` = `{"cuentas": {"gmail": {"etiqueta": "Personal", "email": "…"}, "secundaria": {"etiqueta": "Uni", "email": "…"}, "zoho": {"etiqueta": "Trabajo", "email": "…"}}}`.
-Pregunta qué cuentas usa y cómo quiere llamarlas. Las cuentas de Google se autorizan en Ajustes → Conexiones; Zoho con `python3 collectors/correo.py auth-zoho` en el PC. Recuérdale que el sistema solo lee y prepara borradores: nunca envía.
+Pregunta qué cuentas usa y cómo quiere llamarlas. Las cuentas de Google se autorizan en Ajustes → Conexiones; Zoho con `python3 collectors/correo.py auth-zoho` en el PC. Recuérdale que el sistema solo lee y prepara borradores: nunca envía. Para Gmail, en su proyecto de Google Cloud deben estar activadas las API «Gmail MCP» y «Google Calendar MCP» y el cliente OAuth marcado como «Use this client for an AI-powered agent» (docs/google-mcp.md).

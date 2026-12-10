@@ -134,7 +134,8 @@ def construir(hoy: date, con_github: bool = True):
     radar = {}
     try:
         import ofertas
-        radar = ofertas.recoger(hoy) if google else {}
+        radar = ofertas.recoger(hoy, gmail=bool(google))  # los tableros de empresas no necesitan Google
+        avisos += [f"Radar de ofertas: {a}" for a in radar.get("avisos", [])]
     except Exception as e:
         avisos.append(f"No pude revisar las ofertas de trabajo ({str(e)[:60]}).")
     ag_hoy = [e for e in agenda if e["dia"] <= h <= e["hasta"]]

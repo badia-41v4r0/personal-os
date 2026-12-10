@@ -250,7 +250,7 @@ class PolicyIn(BaseModel):
 
 
 @router.get("/actions")
-def listar(estado: str | None = None, limit: int = 100, db: Session = Depends(get_db)):
+def listar(estado: str | None = None, limit: int = 100, db: Session = Depends(get_db, scope="function")):
     q = select(Action).order_by(Action.created_at.desc()).limit(min(max(limit, 1), 500))
     if estado:
         q = q.where(Action.status == estado)
@@ -258,7 +258,7 @@ def listar(estado: str | None = None, limit: int = 100, db: Session = Depends(ge
 
 
 @router.get("/actions/capabilities")
-def capacidades(db: Session = Depends(get_db)):
+def capacidades(db: Session = Depends(get_db, scope="function")):
     pol = {p.capability: p for p in db.scalars(select(Policy))}
     return [{"name": c.name, "title": c.title, "level": pol[c.name].level or c.level if c.name in pol else c.level,
              "default_level": c.level, "enabled": pol[c.name].enabled if c.name in pol else True,
@@ -276,13 +276,13 @@ def deshacer(aid: str, p: Principal = Depends(require_admin)):
 
 
 @router.get("/autonomy")
-def autonomia(db: Session = Depends(get_db)):
+def autonomia(db: Session = Depends(get_db, scope="function")):
     rev = [{"id": r.id, "agente": r.agent, "capacidad": r.capability, "motivo": r.reason} for r in db.scalars(select(Revocation))]
     return {"pausado": paused(db), "revocaciones": rev}
 
 
 @router.post("/autonomy/pause")
-def pausar(body: PauseIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def pausar(body: PauseIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = db.get(SystemFlag, KILL_FLAG) or SystemFlag(key=KILL_FLAG)
     f.value, f.updated_by, f.updated_at = "1" if body.pausado else "0", p.name, utcnow()
     db.add(f)
@@ -291,7 +291,7 @@ def pausar(body: PauseIn, p: Principal = Depends(require_admin), db: Session = D
 
 
 @router.post("/autonomy/revocations")
-def revocar(body: RevokeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def revocar(body: RevokeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = Revocation(agent=body.agente, capability=body.capacidad, reason=body.motivo, created_by=p.name)
     db.add(r)
     db.flush()
@@ -300,7 +300,7 @@ def revocar(body: RevokeIn, p: Principal = Depends(require_admin), db: Session =
 
 
 @router.delete("/autonomy/revocations/{rid}")
-def restaurar(rid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def restaurar(rid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     r = db.get(Revocation, rid)
     if r is None:
         raise HTTPException(404, "No existe")
@@ -310,7 +310,7 @@ def restaurar(rid: int, p: Principal = Depends(require_admin), db: Session = Dep
 
 
 @router.put("/actions/capabilities/{name}")
-def ajustar(name: str, body: PolicyIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def ajustar(name: str, body: PolicyIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     if name not in REGISTRY:
         raise HTTPException(404, "Capacidad desconocida")
     if name in FIXED_LEVEL and body.nivel not in (None, REGISTRY[name].level):

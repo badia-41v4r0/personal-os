@@ -24,7 +24,8 @@ alguien los pida, el orquestador no elige su asistente y su temporizador se apag
 
 - Modelos en `app/models.py` y una migración de Alembic en `backend/migrations/versions/` (las migraciones se aplican
   siempre; con el módulo apagado sus tablas quedan vacías).
-- Router en `app/modules/plantas.py` con `APIRouter(prefix="/api/v1/plantas", dependencies=[Depends(current_principal)])`,
+- Router en `app/modules/plantas.py` con `APIRouter(prefix="/api/v1/plantas", dependencies=[Depends(current_principal)])`
+  y la base con `db: Session = Depends(get_db, scope="function")` (así guarda antes de responder; una prueba lo vigila),
   registrado en `app/main.py`.
 
 ## 3. Lo que pueden hacer los agentes

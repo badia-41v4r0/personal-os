@@ -74,7 +74,7 @@ def _get(db: Session, cid: str) -> ChatSession:
 
 
 @router.get("")
-def listar(asistente: str | None = None, q: str = "", limit: int = 60, db: Session = Depends(get_db)):
+def listar(asistente: str | None = None, q: str = "", limit: int = 60, db: Session = Depends(get_db, scope="function")):
     """Las conversaciones con algún mensaje, de la más reciente a la más antigua. `q` busca en el título y en lo dicho."""
     n = select(func.count(Message.id)).where(Message.session_id == ChatSession.id, Message.role.in_(("user", "assistant"))).scalar_subquery()
     sel = select(ChatSession, n).where(ChatSession.kind == KIND, ChatSession.status != "archived",
@@ -130,7 +130,7 @@ def crear(body: CrearIn, p: Principal = Depends(require_admin)):
 
 
 @router.get("/{cid}")
-def ver(cid: str, db: Session = Depends(get_db)):
+def ver(cid: str, db: Session = Depends(get_db, scope="function")):
     """La conversación entera: mensajes, pasos (role=tool) y el estado de cada respuesta."""
     c = _get(db, cid)
     msgs = db.scalars(select(Message).where(Message.session_id == cid, Message.role.in_(("user", "assistant", "tool"))).order_by(Message.id))
@@ -215,7 +215,7 @@ class CambiarIn(BaseModel):
 
 
 @router.patch("/{cid}")
-def renombrar(cid: str, body: CambiarIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def renombrar(cid: str, body: CambiarIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     c = _get(db, cid)
     c.name = body.titulo.strip()[:120]
     events.audit(db, p.name, "chat.conversacion.rename", target=cid)
@@ -223,7 +223,7 @@ def renombrar(cid: str, body: CambiarIn, p: Principal = Depends(require_admin), 
 
 
 @router.delete("/{cid}")
-def archivar(cid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def archivar(cid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """No se borra: se archiva (deja de verse, pero sigue en la base y en la memoria)."""
     c = _get(db, cid)
     c.status = "archived"

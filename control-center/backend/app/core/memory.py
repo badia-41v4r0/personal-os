@@ -247,25 +247,25 @@ class DecisionIn(BaseModel):
 
 
 @router.get("/facts")
-def facts(subject: str | None = None, db: Session = Depends(get_db)):
+def facts(subject: str | None = None, db: Session = Depends(get_db, scope="function")):
     return current_facts(db, subject)
 
 
 @router.get("/facts/history")
-def history(subject: str, predicate: str, db: Session = Depends(get_db)):
+def history(subject: str, predicate: str, db: Session = Depends(get_db, scope="function")):
     q = select(Fact).where(Fact.subject == subject, Fact.predicate == predicate).order_by(Fact.recorded_at.desc())
     return [_fact(f) for f in db.scalars(q)]
 
 
 @router.post("/facts")
-def add_fact(body: FactIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_fact(body: FactIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = set_fact(db, body.subject, body.predicate, body.value, "confirmed", source_id=source(db, "user", p.name, "user"))
     events.audit(db, p.name, "fact.set", f"{body.subject}.{body.predicate}")
     return _fact(f)
 
 
 @router.post("/facts/{fid}/verify")
-def verify(fid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def verify(fid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = db.get(Fact, fid)
     if f is None:
         raise HTTPException(404, "Hecho no encontrado")
@@ -275,7 +275,7 @@ def verify(fid: int, p: Principal = Depends(require_admin), db: Session = Depend
 
 
 @router.post("/facts/{fid}/reject")
-def reject(fid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def reject(fid: int, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     f = db.get(Fact, fid)
     if f is None:
         raise HTTPException(404, "Hecho no encontrado")
@@ -285,7 +285,7 @@ def reject(fid: int, p: Principal = Depends(require_admin), db: Session = Depend
 
 
 @router.get("/events")
-def life_events(domain: str | None = None, limit: int = 100, db: Session = Depends(get_db)):
+def life_events(domain: str | None = None, limit: int = 100, db: Session = Depends(get_db, scope="function")):
     q = select(LifeEvent).order_by(LifeEvent.occurred_at.desc()).limit(min(max(limit, 1), 500))
     if domain:
         q = q.where(LifeEvent.domain == domain)
@@ -294,7 +294,7 @@ def life_events(domain: str | None = None, limit: int = 100, db: Session = Depen
 
 
 @router.get("/decisions")
-def decisions(status: str | None = None, db: Session = Depends(get_db)):
+def decisions(status: str | None = None, db: Session = Depends(get_db, scope="function")):
     q = select(DecisionRecord).order_by(DecisionRecord.decided_on.desc())
     if status:
         q = q.where(DecisionRecord.status == status)
@@ -303,7 +303,7 @@ def decisions(status: str | None = None, db: Session = Depends(get_db)):
 
 
 @router.post("/decisions")
-def add_decision(body: DecisionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_decision(body: DecisionIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     d = DecisionRecord(decided_on=body.decided_on, title=body.title, domain=body.domain, context=body.context, choice=body.choice,
                        reason=body.reason, status=body.status, review_on=body.review_on)
     db.add(d)
@@ -314,7 +314,7 @@ def add_decision(body: DecisionIn, p: Principal = Depends(require_admin), db: Se
 
 
 @router.get("/search")
-def search_api(q: str, limit: int = 10, db: Session = Depends(get_db)):
+def search_api(q: str, limit: int = 10, db: Session = Depends(get_db, scope="function")):
     if len(q.strip()) < 2:
         raise HTTPException(422, "Escribe al menos 2 caracteres")
     return search(db, q.strip(), min(max(limit, 1), 50))

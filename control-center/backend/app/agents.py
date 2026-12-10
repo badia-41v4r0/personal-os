@@ -255,7 +255,7 @@ def _out(db: Session, a: AgentDefinition, full: bool = False) -> dict:
 
 
 @router.get("")
-def list_agents(db: Session = Depends(get_db)):
+def list_agents(db: Session = Depends(get_db, scope="function")):
     sync_repo(db)
     return [_out(db, a) for a in db.scalars(select(AgentDefinition).order_by(AgentDefinition.name))]
 
@@ -272,7 +272,7 @@ def validate_endpoint(body: ValidateIn):
 
 
 @router.post("")
-def create(body: ValidateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def create(body: ValidateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     spec = body.spec
     errs = validate(spec)
     if errs:
@@ -290,7 +290,7 @@ def create(body: ValidateIn, p: Principal = Depends(require_admin), db: Session 
 
 
 @router.get("/{aid}")
-def get(aid: str, db: Session = Depends(get_db)):
+def get(aid: str, db: Session = Depends(get_db, scope="function")):
     sync_repo(db)
     return _out(db, _get(db, aid), full=True)
 
@@ -302,7 +302,7 @@ class PatchIn(BaseModel):
 
 
 @router.patch("/{aid}")
-def update(aid: str, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def update(aid: str, body: PatchIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     sync_repo(db)
     if body.base_version != a.current_version:
@@ -344,7 +344,7 @@ class ConfirmIn(BaseModel):
 
 
 @router.post("/{aid}/activate")
-def activate(aid: str, body: ConfirmIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def activate(aid: str, body: ConfirmIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     spec = Spec(**{k: v for k, v in _current(db, a).spec.items() if k in Spec.model_fields})
     errs = validate(spec)
@@ -363,7 +363,7 @@ def activate(aid: str, body: ConfirmIn, p: Principal = Depends(require_admin), d
 
 
 @router.post("/{aid}/deactivate")
-def deactivate(aid: str, body: ConfirmIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def deactivate(aid: str, body: ConfirmIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     spec = _current(db, a).spec
     f = agents_dir() / f"{aid}.md"
@@ -383,7 +383,7 @@ class DuplicateIn(BaseModel):
 
 
 @router.post("/{aid}/duplicate")
-def duplicate(aid: str, body: DuplicateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def duplicate(aid: str, body: DuplicateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     spec = Spec(**{k: v for k, v in _current(db, a).spec.items() if k in Spec.model_fields})
     copy = spec.model_copy(update={"name": body.name})
@@ -391,7 +391,7 @@ def duplicate(aid: str, body: DuplicateIn, p: Principal = Depends(require_admin)
 
 
 @router.delete("/{aid}")
-def delete(aid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def delete(aid: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     if a.status == "active":
         raise HTTPException(409, "Desactívalo antes de eliminarlo")
@@ -407,7 +407,7 @@ def delete(aid: str, p: Principal = Depends(require_admin), db: Session = Depend
 
 
 @router.get("/{aid}/versions")
-def versions(aid: str, db: Session = Depends(get_db)):
+def versions(aid: str, db: Session = Depends(get_db, scope="function")):
     _get(db, aid)
     rows = db.scalars(select(AgentVersion).where(AgentVersion.agent_id == aid).order_by(AgentVersion.version.desc()))
     return [{"version": v.version, "author": v.author, "note": v.note, "created_at": v.created_at.isoformat() + "Z",
@@ -420,7 +420,7 @@ class RestoreIn(BaseModel):
 
 
 @router.post("/{aid}/restore")
-def restore(aid: str, body: RestoreIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def restore(aid: str, body: RestoreIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     v = db.scalar(select(AgentVersion).where(AgentVersion.agent_id == aid, AgentVersion.version == body.version))
     if v is None:
@@ -430,7 +430,7 @@ def restore(aid: str, body: RestoreIn, p: Principal = Depends(require_admin), db
 
 
 @router.get("/{aid}/export", response_class=PlainTextResponse)
-def export(aid: str, p: Principal = Depends(current_principal), db: Session = Depends(get_db)):
+def export(aid: str, p: Principal = Depends(current_principal), db: Session = Depends(get_db, scope="function")):
     a = _get(db, aid)
     events.audit(db, p.name, "agent.export", target=aid)
     return PlainTextResponse(_current(db, a).rendered, headers={"Content-Disposition": f'attachment; filename="{aid}.md"'})
@@ -441,7 +441,7 @@ class StartIn(BaseModel):
 
 
 @router.post("/{aid}/sessions")
-def start_session(aid: str, body: StartIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def start_session(aid: str, body: StartIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
     """Inicia una sesión independiente con este agente (solo agentes del panel activos)."""
     from .sessions import CreateIn, _sess, create_session
     a = _get(db, aid)
@@ -460,7 +460,7 @@ def start_session(aid: str, body: StartIn, p: Principal = Depends(require_admin)
 
 
 @router.get("/{aid}/sessions")
-def agent_sessions(aid: str, db: Session = Depends(get_db)):
+def agent_sessions(aid: str, db: Session = Depends(get_db, scope="function")):
     _get(db, aid)
     rows = db.scalars(select(ChatSession).where(ChatSession.agent_id == aid).order_by(ChatSession.last_activity.desc()))
     return [{"id": s.id, "name": s.name, "status": s.status, "last_activity": s.last_activity.isoformat() + "Z"} for s in rows]
