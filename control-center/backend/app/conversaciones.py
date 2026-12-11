@@ -6,7 +6,6 @@ el especialista del apartado con sus permisos (core.runs) o, para el Coach, sus 
 El texto y las herramientas llegan en directo con `session.delta` y `session.tool`; los pasos quedan guardados como
 mensajes `role="tool"` para el «Ha mirado X cosas» de cada respuesta.
 
-La sesión compartida con Telegram queda para avisos: no pasa por aquí.
 """
 import asyncio
 import re
@@ -17,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from . import events, sessions
+from . import delegaciones, events, sessions
 from .core import modules, orchestrator, runs
 from .db import get_db, session_scope, utcnow
 from .models import AgentRun, ChatSession, Message
@@ -53,6 +52,8 @@ def titulo(texto: str) -> str:
 
 def _spec(c: ChatSession) -> orchestrator.Specialist:
     key = c.description
+    if key == JARVIS and delegaciones.chat_unico():
+        return delegaciones.orquestador()
     if key == JARVIS:
         nombre = (c.permissions or {}).get("especialista", "jarvis")
         return orchestrator.SPECIALISTS.get(nombre, orchestrator.DEFAULT)
@@ -95,9 +96,16 @@ class CrearIn(BaseModel):
     texto: str = Field("", max_length=20_000)  # el primer mensaje: da el título y, en Jarvis, el especialista
 
 
+def _solo_jarvis(asistente: str) -> None:
+    """Con el chat único, los asistentes de apartado ya no tienen chat propio: sus conversaciones quedan para leer."""
+    if asistente in orchestrator.SECTIONS and delegaciones.chat_unico():
+        raise HTTPException(409, "Con el chat único se habla solo con Jarvis: menciona al asistente con @ y Jarvis se lo encarga")
+
+
 def crear_conversacion(asistente: str, texto: str, p: Principal) -> str:
     if not _activo(asistente):
         raise HTTPException(404, "Asistente desconocido o desactivado")
+    _solo_jarvis(asistente)
     cid, nombre = str(uuid.uuid4()), titulo(texto)
     if asistente == CONSTRUCTOR:  # una sola personalización abierta a la vez (409 si ya hay otra)
         from . import constructor
@@ -110,7 +118,10 @@ def crear_conversacion(asistente: str, texto: str, p: Principal) -> str:
                                             "minutes": 15, "vc": {"enabled": False, "profile": "terminal", "vc_id": None}, "subagents": False,
                                             "asistente": COACH}))
     else:
-        spec = orchestrator.pick(texto) if asistente == JARVIS else orchestrator.SECTIONS[asistente]
+        if asistente == JARVIS:
+            spec = delegaciones.orquestador() if delegaciones.chat_unico() else orchestrator.pick(texto)
+        else:
+            spec = orchestrator.SECTIONS[asistente]
         runs.ensure(spec, sid=cid, nombre=nombre, kind=KIND)
         with session_scope() as db:
             c = db.get(ChatSession, cid)
@@ -136,7 +147,7 @@ def ver(cid: str, db: Session = Depends(get_db, scope="function")):
     msgs = db.scalars(select(Message).where(Message.session_id == cid, Message.role.in_(("user", "assistant", "tool"))).order_by(Message.id))
     rs = db.scalars(select(AgentRun).where(AgentRun.session_id == cid).order_by(AgentRun.created_at))
     return {"conversacion": _conv(c),
-            "mensajes": [{"id": m.id, "rol": m.role, "texto": m.content, "run_id": m.run_id, "ts": _iso(m.created_at)} for m in msgs],
+            "mensajes": [{"id": m.id, "rol": m.role, "texto": m.content, "run_id": m.run_id, "ts": _iso(m.created_at), "canal": m.channel} for m in msgs],
             "respuestas": [{"id": r.id, "estado": r.status, "inicio": _iso(r.started_at), "fin": _iso(r.ended_at),
                             "creada": _iso(r.created_at), "error": r.error or ""} for r in rs]}
 
@@ -155,6 +166,7 @@ async def enviar(cid: str, body: EnviarIn, p: Principal = Depends(require_admin)
         spec = None if key in (COACH, CONSTRUCTOR) else _spec(c)
     if ocupada:
         raise HTTPException(409, "Aún está respondiendo: espera o interrúmpelo")
+    _solo_jarvis(key)
     prompt = sessions._prompt_with_files(cid, body.texto, body.adjuntos)
     if key == CONSTRUCTOR:
         from . import constructor
@@ -174,7 +186,10 @@ async def enviar(cid: str, body: EnviarIn, p: Principal = Depends(require_admin)
         _tasks.add(t)
         t.add_done_callback(_tasks.discard)
         return {"run_id": run_id, "status": "queued"}
-    r = await asyncio.to_thread(runs.submit, prompt, p.name, specialist=spec, sid=cid)
+    contenido = None
+    if key == JARVIS and delegaciones.chat_unico():  # @menciones: una pista para Jarvis; el mensaje se guarda tal cual
+        contenido, prompt = prompt, delegaciones.aviso_menciones(prompt)
+    r = await asyncio.to_thread(runs.submit, prompt, p.name, specialist=spec, sid=cid, contenido=contenido)
     with session_scope() as db:
         db.get(ChatSession, cid).last_activity = utcnow()
     return r
@@ -196,11 +211,12 @@ async def interrumpir(cid: str, p: Principal = Depends(require_admin)):
         from . import constructor
         await constructor.interrumpir()
         return {"interrumpidas": ids}
+    encargos = await delegaciones.interrumpir(cid) if asistente == JARVIS else []
     try:
         await hostagent.call(f"/v1/sessions/{cid}/stop", method="POST")
     except Exception:  # noqa: BLE001  sin contenedor en marcha no hay nada que parar
         pass
-    return {"interrumpidas": ids}
+    return {"interrumpidas": ids, "encargos": encargos}
 
 
 @router.post("/{cid}/adjuntos")

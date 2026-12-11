@@ -2,6 +2,7 @@
 
 import { PageHeader, usePanel } from "@/components/cc/shell";
 import { PerfilCard } from "@/components/cc/ajustes";
+import { Dispositivos } from "@/components/cc/dispositivos";
 import { CuentaForm } from "@/components/cc/cuenta-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -21,6 +22,7 @@ export default function AjustesPage() {
           </CardContent>
         </Card>
         <PerfilCard />
+        <Dispositivos />
       </div>
     </>
   );

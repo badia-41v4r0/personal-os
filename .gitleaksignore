@@ -1,0 +1,2 @@
+# Falso positivo en el historial público: una lista de nombres de archivo en una prueba, no un secreto
+3f7b83c98c3909c6b4461088937b4349fa6df17d:control-center/backend/tests/test_cambios_vista_previa.py:generic-api-key:53

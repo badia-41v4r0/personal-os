@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
-import { cn } from "cn";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader, Pestanas } from "@/components/cc/pagina";
 import { Loading } from "@/components/cc/states";
 import { CoachTab } from "@/components/gym/coach";
 import { HistoryTab, WorkoutDetail } from "@/components/gym/history";
@@ -34,24 +32,20 @@ function GymInner() {
   // Compatibilidad: ?w= y ?e= sin pestaña abren Historial y Progreso
   const tab = (params.get("tab") as Tab | null) ?? (w ? "history" : e ? "progress" : "overview");
   const exercises = useApi<ExIndex[]>(e ? "/gym/exercises" : null);
+  const home = useApi<{ gym: { sesiones: number; planificadas: number } }>("/home", 120000);
+  const g = home.data?.gym;
   const detalle = (tab === "history" && w) || (tab === "progress" && e);
   const title = tab === "history" && w ? `Sesión ${w.slice(0, 10)}` : tab === "progress" && e ? exercises.data?.find((x) => x.id === e)?.nombre ?? "Ejercicio" : "Entrenamiento";
   return (
     <>
-      <PageHeader
+      <AreaHeader
+        href="/entrenamiento/"
         title={title}
-        description={detalle ? undefined : `Entrenas con Hevy como siempre; ${asistente()} planifica, analiza y te propone. Los entrenos salen de Areas/Gym.md.`}
-        actions={detalle && <button onClick={() => router.back()} className="-my-1 flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"><ArrowLeft className="size-4" /> Volver</button>}
+        summary={detalle ? undefined : `Entrenas con Hevy como siempre; ${asistente()} planifica, analiza y te propone. Los entrenos salen de Areas/Gym.md.`}
+        cifra={!detalle && g?.planificadas ? { valor: `${g.sesiones} / ${g.planificadas}`, etiqueta: "sesiones" } : null}
+        actions={detalle && <button onClick={() => router.back()} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted"><ArrowLeft className="size-4" /> Volver</button>}
       />
-      <nav aria-label="Secciones del gym" className="-mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-border px-1 pb-px">
-        {TABS.map(([k, l]) => (
-          <Link key={k} href={`/entrenamiento/?tab=${k}`} aria-current={tab === k ? "page" : undefined}
-            className={cn("relative shrink-0 rounded-t-md px-3 py-2 text-sm whitespace-nowrap transition-colors",
-              tab === k ? "text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {l}
-          </Link>
-        ))}
-      </nav>
+      <Pestanas label="Secciones del gym" actual={tab} items={TABS.map(([k, l]) => ({ key: k, label: l, href: `/entrenamiento/?tab=${k}` }))} />
       <div>
         {tab === "overview" && <OverviewTab />}
         {tab === "registrar" && <RegisterTab />}

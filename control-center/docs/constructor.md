@@ -44,7 +44,7 @@ el siguiente mensaje prepara una copia nueva del panel tal como está ahora (y l
   vault y `data/config`. **Nunca** se copian `secrets.env`, credenciales de los motores, claves de avisos, la sesión del
   banco ni las copias de seguridad. Lo hecho en la vista previa se tira al cerrarla.
 - **Sin efectos hacia fuera:** `CC_VISTA_PREVIA=1` apaga los bucles de fondo (avisos, banco, sesión principal, monitor);
-  no hay Host Agent (sin agentes, ordenadores, Telegram ni Docker) y los temporizadores siguen llamando al panel real.
+  no hay Host Agent (sin agentes, ordenadores ni Docker) y los temporizadores siguen llamando al panel real.
 - **Encerrada con bubblewrap:** sistema en solo lectura, lo personal del home oculto (`~/.ssh`, `~/.claude`, navegadores…),
   la carpeta de la instalación tapada; solo ve su copia del código (lectura) y sus datos (escritura).
 - **Dirección:** `/vista-previa/` del mismo panel (sirve desde el móvil con Tailscale sin abrir otro puerto). El panel

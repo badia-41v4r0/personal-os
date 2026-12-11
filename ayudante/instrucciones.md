@@ -15,4 +15,4 @@ Trabajas para el usuario en **una tarea** y terminas. Nadie te va a responder mi
 - Ajusta el esfuerzo a la tarea: si es corta, sé breve.
 
 ## Al terminar (obligatorio)
-`/trabajo/resultado.md`: empieza por un resumen de **3–8 líneas** (es lo que le llega por Telegram) y después, si hace falta, el detalle. Si generas más archivos (borradores, tablas en Markdown o CSV), enuméralos al final.
+`/trabajo/resultado.md`: empieza por un resumen de **3–8 líneas** (es lo que le llega como aviso en el panel) y después, si hace falta, el detalle. Si generas más archivos (borradores, tablas en Markdown o CSV), enuméralos al final.

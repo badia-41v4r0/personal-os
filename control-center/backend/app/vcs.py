@@ -24,7 +24,7 @@ from .adapters import hostagent
 from .config import INSTANCE, get_settings
 from .db import get_db, session_scope, utcnow
 from .models import VirtualComputer, VirtualComputerEvent
-from .security import (COOKIE, WS_RECHECK_SECONDS, Principal, current_principal, require_admin, session_alive,
+from .security import (WS_RECHECK_SECONDS, credencial, Principal, current_principal, require_admin, session_alive,
                        websocket_principal)
 
 log = logging.getLogger("cc.vcs")
@@ -262,10 +262,10 @@ async def _proxy(ws: WebSocket, vid: str, kind: str) -> None:
 
     async def guard():
         """La terminal y el escritorio no sobreviven al cierre de sesión."""
-        token = ws.cookies.get(COOKIE)
+        token, kind = credencial(ws.headers, ws.cookies)
         while True:
             await asyncio.sleep(WS_RECHECK_SECONDS)
-            if not session_alive(token):
+            if not session_alive(token, kind):
                 await ws.close(code=4401)
                 await upstream.close()
                 return

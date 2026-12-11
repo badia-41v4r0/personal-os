@@ -209,4 +209,4 @@ if __name__ == "__main__":
             import subprocess
             from lib import ROOT
             msg = "⚠️ Plan de estudio recalculado, pero hay cosas que no caben antes de su entrega:\n" + "\n".join(f"• {x}" for x in avisos)
-            subprocess.run([str(ROOT / "bin" / "telegram-send.sh"), msg], check=False)
+            subprocess.run([str(ROOT / "bin" / "avisar.sh"), msg], check=False)

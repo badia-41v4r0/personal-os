@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renovación de los permisos de Google (app en modo Prueba: caducan a los 7 días).
 # Por cada cuenta cuyo token tenga 6 días o más, abre la pestaña de autorización en el navegador
-# del PC (cuenta ya elegida) y avisa por Telegram. el usuario solo pulsa "Continuar". Espera hasta 12 h.
+# del PC (cuenta ya elegida) y avisa en el panel. el usuario solo pulsa "Continuar". Espera hasta 12 h.
 #   personal → secrets/gcal-token.json (calendario + Gmail) · secundaria → secrets/gmail-secundaria-token.json (solo Gmail)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,9 +26,9 @@ for cuenta in personal secundaria; do
   [ -f "$t" ] || continue
   edad=$(( ($(date +%s) - $(stat -c %Y "$t")) / 86400 ))
   [ "$edad" -ge 6 ] || { echo "$cuenta: token de $edad días, no toca"; continue; }
-  JARVIS_NIVEL=action JARVIS_URL=/ajustes/conexiones/ bin/telegram-send.sh "🔑 Toca renovar el permiso de Google de ${NOMBRES[$cuenta]}. Te he abierto una pestaña en el navegador del PC (pulsa «Continuar») o, si no estás en casa, renuévalo desde Ajustes → Conexiones en el panel. Te espero hasta 12 h; si no, lo repito mañana." || true
+  JARVIS_NIVEL=action JARVIS_URL=/ajustes/conexiones/ bin/avisar.sh "🔑 Toca renovar el permiso de Google de ${NOMBRES[$cuenta]}. Te he abierto una pestaña en el navegador del PC (pulsa «Continuar») o, si no estás en casa, renuévalo desde Ajustes → Conexiones en el panel. Te espero hasta 12 h; si no, lo repito mañana." || true
   if python3 collectors/gcal.py auth --cuenta "$cuenta" --abrir --espera 12 >/dev/null; then
-    bin/telegram-send.sh "✅ Permiso de ${NOMBRES[$cuenta]} renovado para 7 días más." || true
+    bin/avisar.sh "✅ Permiso de ${NOMBRES[$cuenta]} renovado para 7 días más." || true
     renovado=1
   else
     echo "$cuenta: sin respuesta en 12 h"

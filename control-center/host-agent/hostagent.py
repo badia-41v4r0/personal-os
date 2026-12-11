@@ -31,7 +31,6 @@ Capacidades de ejecución (M3):
   POST /v1/voice/transcribe           voz a texto con el Whisper del contenedor; el audio se borra al terminar
   /v1/cambios y /v1/cambios/{aplicar,deshacer,actualizar,restaurar,buscar}: supervisor de cambios (unidad aparte)
   /v1/constructor y /v1/constructor/{abrir,arrancar,cerrar,turno,parar}: Constructor y vista previa (unidades aparte)
-  POST /v1/notify/telegram            aviso por Telegram y al panel con bin/telegram-send.sh (máx. 10 por hora; el token no sale de aquí)
 
 Uso: python hostagent.py   (variables CC_HOSTAGENT_SOCKET, CC_HOSTAGENT_TOKEN, CC_DATA_DIR)
 """
@@ -506,7 +505,7 @@ def jarvis_status():
 
 
 @app.post("/v1/jarvis/prompt", dependencies=[Depends(auth)])
-def jarvis_prompt(request: Request, run_id: str = Body(...), text: str = Body(...), telegram: bool = Body(False)):
+def jarvis_prompt(request: Request, run_id: str = Body(...), text: str = Body(...)):
     if not RUN_ID_RE.match(run_id):
         _audit(request, "jarvis.prompt", "denied", reason="run_id")
         raise HTTPException(422, "run_id inválido")
@@ -517,13 +516,13 @@ def jarvis_prompt(request: Request, run_id: str = Body(...), text: str = Body(..
     if not tmux_alive():
         _audit(request, "jarvis.prompt", "error", reason="sin sesión", run_id=run_id)
         raise HTTPException(503, "La sesión del asistente no está en marcha")
-    line = f"💻 [panel id={run_id}{' tg' if telegram else ''}] {body}"
+    line = f"💻 [panel id={run_id}] {body}"
     with prompt_lock_path().open("w") as fl:
         fcntl.flock(fl, fcntl.LOCK_EX)
         run(TMUX + ["send-keys", "-t", INST, "-l", line])
         time.sleep(0.5)
         run(TMUX + ["send-keys", "-t", INST, "C-m"])
-    _audit(request, "jarvis.prompt", "ok", run_id=run_id, chars=len(body), telegram=telegram)
+    _audit(request, "jarvis.prompt", "ok", run_id=run_id, chars=len(body))
     return {"ok": True, "line": line}
 
 
@@ -800,13 +799,9 @@ def proveedores_codex_importar(request: Request):
 # Solo estas claves, con su formato. El valor nunca se devuelve ni se registra: el panel solo ve si está puesto.
 ENV_PERMITIDAS = {
     "CLAUDE_CODE_OAUTH_TOKEN": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,300}"),
-    "TELEGRAM_BOT_TOKEN": re.compile(r"\d{5,15}:[A-Za-z0-9_-]{30,60}"),
-    "TELEGRAM_CHAT_ID": re.compile(r"-?\d{1,20}"),
 }
 ENV_AYUDA = {
     "CLAUDE_CODE_OAUTH_TOKEN": "Eso no parece un token de Claude: sale de «claude setup-token» y empieza por sk-ant-",
-    "TELEGRAM_BOT_TOKEN": "Eso no parece el token de un bot (número:letras, te lo da @BotFather)",
-    "TELEGRAM_CHAT_ID": "El chat id es un número (puede empezar por -)",
 }
 
 
@@ -1792,32 +1787,6 @@ def google_exchange(request: Request, cuenta: str, pegado: str = Body(..., embed
         raise HTTPException(e.status, e.msg)
     _audit(request, "google.exchange", "ok", cuenta=cuenta)
     return r
-
-
-# ---------- avisos ----------
-
-NOTIFY_MAX_PER_HOUR = 10
-_notify_log: list[float] = []
-
-
-@app.post("/v1/notify/telegram", dependencies=[Depends(auth)])
-def notify_telegram(request: Request, text: str = Body(..., embed=True), level: str = Body("info", embed=True)):
-    now = time.time()
-    _notify_log[:] = [t for t in _notify_log if now - t < 3600]
-    if len(_notify_log) >= NOTIFY_MAX_PER_HOUR:
-        _audit(request, "notify.telegram", "denied", reason="límite por hora")
-        raise HTTPException(429, "Demasiados avisos en la última hora")
-    body = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", "", text).strip()[:3900]
-    if not body:
-        raise HTTPException(422, "Aviso vacío")
-    nivel = level if level in ("critical", "action", "info", "silent") else "info"
-    r = subprocess.run([str(ROOT / "bin/telegram-send.sh"), body], capture_output=True, text=True, timeout=30,
-                       env={**os.environ, "JARVIS_NIVEL": nivel})
-    _notify_log.append(now)
-    _audit(request, "notify.telegram", "ok" if r.returncode == 0 else "error", chars=len(body))
-    if r.returncode != 0:
-        raise HTTPException(502, "Telegram no aceptó el aviso")
-    return {"ok": True}
 
 
 # ---------- timers: el apartado Automatizaciones ----------

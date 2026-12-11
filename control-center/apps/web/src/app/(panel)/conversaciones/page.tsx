@@ -9,7 +9,6 @@ import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api, post } from "@/lib/api";
 import { clock, timeAgo } from "@/lib/format";
@@ -26,7 +25,6 @@ type Run = { id: string; status: string; created_at: string; started_at: string 
 type MainState = { current_run: string | null; queued: number; tmux: boolean | null };
 
 const CHANNEL: Record<string, { label: string; cls: string }> = {
-  telegram: { label: "Telegram", cls: "text-sky-300 border-sky-400/30" },
   web: { label: "Panel", cls: "text-primary border-primary/30" },
   voz: { label: "Voz", cls: "text-violet-300 border-violet-400/30" },
   video: { label: "Vídeo", cls: "text-pink-300 border-pink-400/30" },
@@ -134,7 +132,6 @@ export default function ChatPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [tg, setTg] = useState(false);
   const [sending, setSending] = useState(false);
   const att = useAttachments(setError);
   const [filter, setFilter] = useState("");
@@ -208,7 +205,7 @@ export default function ChatPage() {
     setSending(true);
     try {
       const paths = await att.uploadAll("/sessions/main/upload", "path");
-      await post("/sessions/main/messages", { text: t, telegram: tg, attachments: paths });
+      await post("/sessions/main/messages", { text: t, attachments: paths });
       setText("");
       att.clear();
       runs.reload();
@@ -296,7 +293,7 @@ export default function ChatPage() {
       <section className="flex min-h-0 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium">{asistente()} · sesión compartida con Telegram</div>
+            <div className="truncate text-sm font-medium">{asistente()} · sesión principal</div>
             <div className="text-[11px] text-muted-foreground">
               {following ? "En directo" : "Historial (solo lectura)"} · {page?.items.filter((i) => i.kind === "message").length ?? 0} mensajes
             </div>
@@ -357,9 +354,6 @@ export default function ChatPage() {
           <div className="mt-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <AttachButton a={att} disabled={!following || sending} />
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Switch checked={tg} onCheckedChange={setTg} aria-label="Responder también por Telegram" /> Respuesta también por Telegram
-            </label>
             </div>
             <div className="flex items-center gap-2">
               {(state.data?.queued ?? 0) > 0 && <span className="text-xs text-muted-foreground">{state.data?.queued} en cola</span>}

@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import type { Modulo } from "@/lib/instancia";
 
 const INTEGRACION: Record<string, string> = {
-  google: "Google", zoho: "Zoho Mail", github: "GitHub", telegram: "Telegram", campus: "Campus de tu universidad", tmdb: "TMDB (opcional)",
+  google: "Google", zoho: "Zoho Mail", github: "GitHub", campus: "Campus de tu universidad", tmdb: "TMDB (opcional)",
 };
 
 export default function ModulosPage() {

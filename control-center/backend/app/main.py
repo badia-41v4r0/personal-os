@@ -10,10 +10,11 @@ from fastapi.staticfiles import StaticFiles
 
 from .adapters import hostagent
 from .config import ROOT, get_settings
-from .security import COOKIE, actor_name
+from .security import actor_name, credencial
 
 from . import cambios, claude_usage, constructor, events, extensiones, main_session, model_usage, monitor, rutas_viejas, sessions, vcs
 from .api.routes import router
+from .api.dispositivos import router as dispositivos_router
 from .core import actions, assistants, gateway, memory, notifications
 from .modules import agent_caps  # noqa: F401  (registra capacidades y lecturas)
 from .modules import onboarding as onboarding_module  # noqa: F401  (config.*.set, onboarding.hecho, config.get)
@@ -35,6 +36,8 @@ from .agenda import router as agenda_router
 from .monitor import router as monitor_router
 from .sessions import router as sessions_router
 from .conversaciones import router as conversaciones_router
+from .delegaciones import router as delegaciones_router
+from .resumen import router as resumen_router
 from .agents import router as agents_router
 from .vcs import router as vcs_router
 from .maquinas import router as maquinas_router
@@ -82,6 +85,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Personal OS", version=(ROOT / "VERSION").read_text().strip() if (ROOT / "VERSION").exists() else "0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(dispositivos_router)
 app.include_router(instancia_router)
 app.include_router(cambios.router)
 app.include_router(constructor.router)
@@ -93,6 +97,8 @@ app.include_router(agenda_router)
 app.include_router(monitor_router)
 app.include_router(sessions_router)
 app.include_router(conversaciones_router)
+app.include_router(delegaciones_router)
+app.include_router(resumen_router)
 app.include_router(agents_router)
 app.include_router(vcs_router)
 app.include_router(maquinas_router)
@@ -116,6 +122,37 @@ app.include_router(education_module.router)
 app.include_router(calendar_module.router)
 app.include_router(applications_module.router)
 app.include_router(a_medida_module.router)
+
+
+def esquema_api() -> dict:
+    """OpenAPI para las apps nativas (de aquí salen sus clientes en Swift y C#). Se guarda en control-center/docs/openapi.json
+    con `python -m app.cli openapi`; una prueba comprueba que no se queda atrás. La versión es la de la API, no la del
+    producto, para que el archivo no cambie en cada versión."""
+    if app.openapi_schema:
+        return app.openapi_schema
+    from fastapi.openapi.utils import get_openapi
+    from .api.dispositivos import API_VERSION
+    # Sin las rutas de app/privado/ (módulos propios de una instalación): el archivo se publica
+    def privada(r) -> bool:  # una ruta suelta, o un router incluido entero (FastAPI ≥ 0.16x los guarda así)
+        hijas = getattr(getattr(r, "original_router", None), "routes", None)
+        if hijas is not None:
+            return any(privada(h) for h in hijas)
+        return getattr(getattr(r, "endpoint", None), "__module__", "").startswith(f"{__package__}.privado")
+    rutas = [r for r in app.routes if not privada(r)]
+    sch = get_openapi(title="Personal OS", version=str(API_VERSION), routes=rutas,
+                      description="API de un servidor de Personal OS. Navegador: cookie de sesión, `X-CSRF-Token` y `Origin` "
+                                  "en las peticiones con efecto. Apps: `Authorization: Bearer <token>` de `/auth/app/login` "
+                                  "o `/auth/app/canjear`. Eventos en tiempo real: WebSocket `/api/v1/ws?after=<id>`.")
+    sch.setdefault("components", {})["securitySchemes"] = {
+        "app": {"type": "http", "scheme": "bearer"},
+        "navegador": {"type": "apiKey", "in": "cookie", "name": "cc_session"},
+    }
+    sch["security"] = [{"app": []}, {"navegador": []}]
+    app.openapi_schema = sch
+    return sch
+
+
+app.openapi = esquema_api
 extensiones.cargar(app)  # módulos propios de esta instalación (app/privado/, no se publica)
 
 
@@ -141,7 +178,7 @@ async def modulos_apagados(request: Request, call_next):
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path.startswith("/api/"):
-        hostagent.ACTOR.set(await asyncio.to_thread(actor_name, request.cookies.get(COOKIE)))
+        hostagent.ACTOR.set(await asyncio.to_thread(actor_name, *credencial(request.headers, request.cookies)))
     resp = await call_next(request)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")

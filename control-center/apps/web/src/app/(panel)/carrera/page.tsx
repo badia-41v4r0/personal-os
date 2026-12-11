@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAct, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +43,7 @@ export default function CarreraPage() {
   const ultima = (id: number) => runs.data?.find((r) => r.candidatura === id);
   return (
     <>
-      <PageHeader title="Carrera" description="Tus candidaturas, las ofertas del radar y las solicitudes que prepara el agente (nunca se envían sin tu aprobación)." />
+      <AreaHeader href="/carrera/" title="Carrera" summary="Tus candidaturas, las ofertas del radar y las solicitudes que prepara el agente (nunca se envían sin tu aprobación)." cifra={c.data ? { valor: String(c.data.candidaturas.length), etiqueta: c.data.candidaturas.length === 1 ? "candidatura" : "candidaturas" } : null} />
       {c.error && <ErrorState message={c.error} />}
       {a.ErrorBox}
       {c.loading && <Loading rows={5} />}

@@ -2,8 +2,7 @@
 
 Cada minuto el backend pide al Host Agent métricas, servicios, contenedores y el estado de tmux, guarda una
 muestra (14 días) y evalúa reglas. Una alerta por clave: se abre, sigue abierta mientras dure y se resuelve
-sola. Las críticas se avisan a través del Host Agent (bin/telegram-send.sh, que además deja el aviso para la bandeja
-y el push; el backend no ve el token), como mucho una vez cada 6 horas por clave.
+sola. Las críticas se avisan por el sistema de avisos del panel (Bandeja y push), como mucho una vez cada 6 horas por clave.
 """
 import asyncio
 import logging
@@ -111,10 +110,11 @@ async def snapshot() -> dict:
 
 async def notify(text: str) -> bool:
     try:
-        await hostagent.call("/v1/notify/telegram", method="POST", json={"text": text, "level": "critical"}, timeout=30)
+        titulo, _, cuerpo = text.partition("\n")
+        await notifications.enviar("critical", titulo, cuerpo, source="monitor")
         return True
     except Exception as e:  # noqa: BLE001
-        log.warning("aviso por Telegram falló: %s", e)
+        log.warning("el aviso de la alerta falló: %s", e)
         return False
 
 

@@ -6,7 +6,8 @@ import { Banco } from "@/components/cc/banco";
 import { HBars } from "@/components/cc/charts";
 import { Markdown } from "@/components/cc/markdown";
 import { useAct, Field, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader, usePanel } from "@/components/cc/shell";
+import { usePanel } from "@/components/cc/shell";
+import { AreaHeader, Cuenta, Pestanas } from "@/components/cc/pagina";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -324,7 +325,7 @@ export default function FinanzasPage() {
   };
   return (
     <>
-      <PageHeader title="Finanzas" description="Cada movimiento cuadra con tu banco." actions={<a href={`${BASE}/api/v1/finance/export.beancount`} className="-my-1 py-1 text-xs text-primary hover:underline">Exportar</a>} />
+      <AreaHeader href="/finanzas/" title="Finanzas" summary="Cada movimiento cuadra con tu banco." cifra={s.data?.hay_datos && s.data.conciliadas[0] ? { valor: eur(s.data.conciliadas[0].balance), etiqueta: "saldo" } : null} actions={<a href={`${BASE}/api/v1/finance/export.beancount`} className="inline-flex min-h-11 items-center rounded-full bg-fill px-4 text-sm hover:bg-line-2/50 active:bg-line-2/50">Exportar</a>} />
       {s.error && <ErrorState message={s.error} />}
       {a.ErrorBox}
       {s.loading && <Loading rows={5} />}
@@ -340,13 +341,8 @@ export default function FinanzasPage() {
             </div>
           )}
           {s.data.conciliacion.some((c) => !c.cuadra) && <ErrorState message={`Hay descuadres con el banco: ${s.data.conciliacion.filter((c) => !c.cuadra).map((c) => `${short(c.cuenta)} el ${c.fecha} (${eur(c.diferencia)})`).join(", ")}`} />}
-          <nav aria-label="Secciones de finanzas" className="flex gap-1 overflow-x-auto border-b border-border">
-            {TABS.map(([k, l]) => (
-              <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`shrink-0 border-b-2 px-3 py-2 text-sm ${tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-                {l}{k === "movimientos" && s.data && s.data.por_revisar > 0 ? ` (${s.data.por_revisar})` : ""}
-              </button>
-            ))}
-          </nav>
+          <Pestanas label="Secciones de finanzas" actual={tab} onSelect={(k) => setTab(k as Tab)} className="mb-0"
+            items={TABS.map(([k, l]) => ({ key: k, label: l, badge: k === "movimientos" && s.data && s.data.por_revisar > 0 ? <Cuenta n={s.data.por_revisar} /> : undefined }))} />
 
           {tab === "resumen" && <Resumen data={s.data} />}
 

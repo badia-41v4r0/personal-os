@@ -14,7 +14,7 @@ E=Jarvis-Vault/Jarvis/Encargos
 exec 9>/tmp/${POS_INSTANCE:-jarvis}-programador.lock
 flock -n 9 || { echo "Ya hay un encargo en marcha"; exit 0; }
 
-avisar() { bin/telegram-send.sh "$1" || true; }
+avisar() { bin/avisar.sh "$1" || true; }
 campo() { sed -n "/^---$/,/^---$/s/^$1:[[:space:]]*//p" "$2" | head -1; }
 
 while true; do

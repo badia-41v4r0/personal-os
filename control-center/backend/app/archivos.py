@@ -15,7 +15,7 @@ from fastapi import HTTPException, Request
 
 from .config import get_settings
 
-MAX_FILE = 20 * 1024 * 1024  # como Telegram (límite de los bots)
+MAX_FILE = 20 * 1024 * 1024  # 20 MB por archivo
 MAX_FILES = 10
 ENTRADA = "Entrada"
 

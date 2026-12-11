@@ -78,10 +78,6 @@ export default function Dashboard() {
 
   const jarvisContainer = containers.data?.find((c) => c.Names === "jarvis");
   const failed = services.data?.filter((u) => unitLevel(u) === "down") ?? [];
-  const lastTelegram = useMemo(
-    () => [...(chat.data?.items ?? [])].reverse().find((i) => i.kind === "message" && i.channel === "telegram"),
-    [chat.data],
-  );
   const recentMessages = useMemo(
     () => (chat.data?.items ?? []).filter((i) => i.kind === "message" && i.role !== "system").slice(-5).reverse(),
     [chat.data],
@@ -117,7 +113,6 @@ export default function Dashboard() {
           <CardContent className="divide-y divide-border">
             <StatusRow label={`${asistente()} (contenedor)`} level={lvl(jarvisContainer ? jarvisContainer.State === "running" : containers.data ? false : null)} detail={jarvisContainer?.Status} />
             <StatusRow label="Claude Code (tmux)" level={lvl(state.data?.tmux)} detail={state.data?.current_run ? "trabajando" : state.data?.tmux ? "en espera" : undefined} />
-            <StatusRow label="Telegram" level={lastTelegram ? "ok" : "unknown"} detail={lastTelegram ? `último: ${timeAgo(lastTelegram.ts)}` : "sin mensajes en esta sesión"} />
             <StatusRow label="Backend" level={lvl(health.data?.backend === "ok")} />
             <StatusRow label="Frontend" level="ok" detail="sirviendo esta página" />
             <StatusRow label="Host Agent" level={lvl(health.data ? health.data.host_agent === "ok" : null)} />

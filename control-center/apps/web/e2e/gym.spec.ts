@@ -11,7 +11,7 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 
 test.describe.configure({ mode: "serial" });
@@ -36,6 +36,7 @@ test("gym: navegación por las 7 pestañas sin errores", async ({ page }) => {
 });
 
 test("gym: filtros del historial, detalle y comparación", async ({ page }) => {
+  test.skip(process.env.CC_E2E_DATOS !== "1", "necesita sesiones de gym de prueba (CC_E2E_DATOS=1)");
   await login(page);
   await page.goto("/entrenamiento/?tab=history");
   const filas = page.locator('a[href*="tab=history&w="]');
@@ -52,6 +53,7 @@ test("gym: filtros del historial, detalle y comparación", async ({ page }) => {
 });
 
 test("gym: detalle de ejercicio con periodos y gráficos", async ({ page }) => {
+  test.skip(process.env.CC_E2E_DATOS !== "1", "necesita ejercicios con historial de prueba (CC_E2E_DATOS=1)");
   await login(page);
   await page.goto("/entrenamiento/?tab=progress");
   await page.locator('a[href*="tab=progress&e="]').first().click();

@@ -17,7 +17,7 @@ export type CheckInView = { dia: string; manana: CheckInData; noche: CheckInData
 
 const TITULO: Record<Slot, string> = { manana: "Check-in de la mañana", noche: "Check-in de la noche" };
 
-function Escala({ label, value, onChange }: { label: string; value: number | null; onChange: (n: number | null) => void }) {
+function Escala({ label, value, onChange, portada }: { label: string; value: number | null; onChange: (n: number | null) => void; portada?: boolean }) {
   return (
     <div>
       <div className="mb-1 text-xs text-muted-foreground">{label} <span className="opacity-70">(1 mal · 5 muy bien)</span></div>
@@ -30,7 +30,9 @@ function Escala({ label, value, onChange }: { label: string; value: number | nul
             aria-checked={value === n}
             aria-label={`${label}: ${n}`}
             onClick={() => onChange(value === n ? null : n)}
-            className={`size-10 rounded-lg border text-sm font-medium tabular-nums transition-colors ${value === n ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50"}`}
+            className={portada
+              ? `size-11 rounded-full border font-portada text-base font-bold tabular-nums transition-colors ${value === n ? "border-(--p-ink) bg-(--p-ink) text-(--p-paper)" : "border-(--p-ink-2) hover:bg-(--p-paper-2)"}`
+              : `size-10 rounded-lg border text-sm font-medium tabular-nums transition-colors ${value === n ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50"}`}
           >
             {n}
           </button>
@@ -40,7 +42,7 @@ function Escala({ label, value, onChange }: { label: string; value: number | nul
   );
 }
 
-function Formulario({ slot, inicial, habitos, onDone }: { slot: Slot; inicial: CheckInData; habitos: Habito[]; onDone: () => void }) {
+function Formulario({ slot, inicial, habitos, onDone, portada }: { slot: Slot; inicial: CheckInData; habitos: Habito[]; onDone: () => void; portada?: boolean }) {
   const [mood, setMood] = useState<number | null>(inicial?.mood ?? null);
   const [energy, setEnergy] = useState<number | null>(inicial?.energy ?? null);
   const [sleep, setSleep] = useState(inicial?.sleep_h != null ? String(inicial.sleep_h) : "");
@@ -69,8 +71,8 @@ function Formulario({ slot, inicial, habitos, onDone }: { slot: Slot; inicial: C
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Escala label="Ánimo" value={mood} onChange={setMood} />
-        <Escala label="Energía" value={energy} onChange={setEnergy} />
+        <Escala label="Ánimo" value={mood} onChange={setMood} portada={portada} />
+        <Escala label="Energía" value={energy} onChange={setEnergy} portada={portada} />
       </div>
       {slot === "manana" ? (
         <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
@@ -121,43 +123,61 @@ function Formulario({ slot, inicial, habitos, onDone }: { slot: Slot; inicial: C
   );
 }
 
-export function CheckInCard({ data, onChange }: { data: CheckInView; onChange: () => void }) {
+/** Con `portada` se pinta sobre el papel de la portada de Inicio (sin tarjeta) y el título lo pone la propia portada. */
+export function CheckInCard({ data, onChange, portada = false }: { data: CheckInView; onChange: () => void; portada?: boolean }) {
   const [slot, setSlot] = useState<Slot>(data.sugerido ?? "manana");
   const [editar, setEditar] = useState(false);
   const hecho = data[slot] != null;
   const Icono = slot === "manana" ? Sun : Moon;
 
+  const tabs = (
+    <div role="tablist" aria-label="Franja" className="flex gap-1 text-xs">
+      {(["manana", "noche"] as Slot[]).map((s) => (
+        <button
+          key={s}
+          role="tab"
+          aria-selected={slot === s}
+          onClick={() => { setSlot(s); setEditar(false); }}
+          className={portada
+            ? `min-h-9 px-3 font-semibold ${slot === s ? "border-b-2 border-(--p-red) text-(--p-ink)" : "text-(--p-ink-3) hover:text-(--p-ink)"}`
+            : `min-h-9 rounded-md px-3 ${slot === s ? "bg-primary/12 font-medium" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          {s === "manana" ? "Mañana" : "Noche"}{data[s] ? " ✓" : ""}
+        </button>
+      ))}
+    </div>
+  );
+  const cuerpo = hecho && !editar ? (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span className={portada ? "text-(--p-ink-2)" : "text-muted-foreground"}>
+        Hecho{data[slot]?.mood ? ` · ánimo ${data[slot]!.mood}/5` : ""}{data[slot]?.energy ? ` · energía ${data[slot]!.energy}/5` : ""}{data[slot]?.sleep_h != null ? ` · ${data[slot]!.sleep_h} h de sueño` : ""}
+        {data[slot]?.intention ? ` · «${data[slot]!.intention}»` : ""}
+      </span>
+      <Button size="sm" variant="outline" onClick={() => setEditar(true)}>Editar</Button>
+    </div>
+  ) : (
+    <Formulario key={`${slot}-${JSON.stringify(data[slot])}`} slot={slot} inicial={data[slot]} habitos={data.habitos} portada={portada} onDone={() => { setEditar(false); onChange(); }} />
+  );
+
+  if (portada) {
+    return (
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="sr-only">{TITULO[slot]}</span>
+          <span className="text-xs font-semibold text-(--p-ink-3)" aria-hidden>{TITULO[slot]}</span>
+          {tabs}
+        </div>
+        {cuerpo}
+      </div>
+    );
+  }
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2"><Icono className="size-4 text-primary" />{TITULO[slot]}</CardTitle>
-        <div role="tablist" aria-label="Franja" className="flex gap-1 text-xs">
-          {(["manana", "noche"] as Slot[]).map((s) => (
-            <button
-              key={s}
-              role="tab"
-              aria-selected={slot === s}
-              onClick={() => { setSlot(s); setEditar(false); }}
-              className={`min-h-9 rounded-md px-3 ${slot === s ? "bg-primary/12 font-medium" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {s === "manana" ? "Mañana" : "Noche"}{data[s] ? " ✓" : ""}
-            </button>
-          ))}
-        </div>
+        {tabs}
       </CardHeader>
-      <CardContent>
-        {hecho && !editar ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">
-              Hecho{data[slot]?.mood ? ` · ánimo ${data[slot]!.mood}/5` : ""}{data[slot]?.energy ? ` · energía ${data[slot]!.energy}/5` : ""}{data[slot]?.sleep_h != null ? ` · ${data[slot]!.sleep_h} h de sueño` : ""}
-              {data[slot]?.intention ? ` · «${data[slot]!.intention}»` : ""}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => setEditar(true)}>Editar</Button>
-          </div>
-        ) : (
-          <Formulario key={`${slot}-${JSON.stringify(data[slot])}`} slot={slot} inicial={data[slot]} habitos={data.habitos} onDone={() => { setEditar(false); onChange(); }} />
-        )}
-      </CardContent>
+      <CardContent>{cuerpo}</CardContent>
     </Card>
   );
 }

@@ -93,8 +93,6 @@ MODULES: dict[str, Module] = {m.id: m for m in (
     Module("constructor", "Constructor", "Personaliza el panel hablando: cambia o añade apartados, con vista previa antes de "
            "aplicar y vuelta atrás si algo falla.", por_defecto=True,
            api=("/api/v1/constructor",), asistentes=("constructor",)),
-    Module("telegram", "Avisos por Telegram", "Copia de las alertas críticas a un bot de Telegram (solo salida).",
-           integraciones=("telegram",)),
 )}
 ORDEN = list(MODULES)
 

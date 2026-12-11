@@ -7,7 +7,7 @@
 - **Datos:** copia de la base, la vault y la configuración en data/constructor/datos. Lo que se haga en la vista previa
   se tira al cerrarla. Nunca se copian secretos (secrets.env, credenciales de los motores, claves de avisos, banco).
 - **Sin efectos hacia fuera:** CC_VISTA_PREVIA=1 apaga los bucles de fondo (avisos, banco, sesión principal), no hay Host
-  Agent (sin agentes, ordenadores, Telegram ni Docker) y los temporizadores siguen llamando al panel real.
+  Agent (sin agentes, ordenadores ni Docker) y los temporizadores siguen llamando al panel real.
 - **Encerrada con bubblewrap:** solo ve su copia del código (lectura) y sus datos (escritura); la carpeta de la
   instalación y lo personal del home quedan ocultos.
 - Se sirve en /vista-previa/ a través del panel real (proxy en app/vista_previa.py, con la sesión del usuario), y se

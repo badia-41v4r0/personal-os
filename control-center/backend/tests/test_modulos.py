@@ -21,6 +21,12 @@ def test_el_nucleo_no_se_apaga(config_instancia):
     assert modules.guardar([]) >= {"inicio", "sistema"}
 
 
+def test_un_modulo_guardado_que_ya_no_existe_se_ignora(config_instancia):
+    _solo(config_instancia, "gym", "telegram")  # «telegram» se retiró: una lista antigua no debe romper nada
+    act = modules.activos()
+    assert "gym" in act and "telegram" not in act
+
+
 def test_modulo_desconocido_se_rechaza():
     import pytest
     with pytest.raises(ValueError):

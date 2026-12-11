@@ -23,7 +23,7 @@ class User(Base):
 
 
 class AuthSession(Base):
-    """Sesión de navegador. Solo se guarda el hash del token de la cookie."""
+    """Sesión de navegador (cookie) o de una app nativa (token Bearer). Solo se guarda el hash del token."""
     __tablename__ = "auth_sessions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -34,6 +34,9 @@ class AuthSession(Base):
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     user_agent: Mapped[str] = mapped_column(String(255), default="")
     ip: Mapped[str] = mapped_column(String(64), default="")
+    kind: Mapped[str] = mapped_column(String(16), default="navegador")  # navegador | app
+    device_name: Mapped[str] = mapped_column(String(80), default="")
+    platform: Mapped[str] = mapped_column(String(16), default="")  # ios | macos | windows (solo apps)
 
 
 class Event(Base):
@@ -65,7 +68,7 @@ class AuditLog(Base):
     hash: Mapped[str] = mapped_column(String(64), default="")
 
 class ChatSession(Base):
-    """Conversación. kind=main es la sesión compartida con Telegram (tmux 'jarvis')."""
+    """Conversación. kind=main es la sesión principal del modo heredado (tmux 'jarvis')."""
     __tablename__ = "chat_sessions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     kind: Mapped[str] = mapped_column(String(16))  # main | independent | runtime | conversacion (chat del panel)
@@ -87,11 +90,30 @@ class Message(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(16))  # user | assistant | system
-    channel: Mapped[str] = mapped_column(String(16))  # web | telegram | voz | sistema
+    channel: Mapped[str] = mapped_column(String(16))  # web | voz | sistema
     content: Mapped[str] = mapped_column(Text, default="")
     transcript_uuid: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Delegacion(Base):
+    """Encargo de Jarvis a un asistente de apartado (chat único). El asistente trabaja en su propia sesión
+    (`sesion_id`, kind="delegacion", una por conversación y apartado) y su resultado vuelve a la conversación de Jarvis."""
+    __tablename__ = "delegaciones"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    conversacion_id: Mapped[str] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[str] = mapped_column(String(36), index=True)  # turno de Jarvis que lo encargó
+    asistente: Mapped[str] = mapped_column(String(40))
+    tarea: Mapped[str] = mapped_column(Text, default="")
+    estado: Mapped[str] = mapped_column(String(16), default="en_cola")  # en_cola | trabajando | hecha | fallida | interrumpida
+    sesion_id: Mapped[str] = mapped_column(String(36), default="")
+    sub_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    resultado: Mapped[str] = mapped_column(Text, default="")
+    contaminada: Mapped[bool] = mapped_column(Boolean, default=False)
+    respuesta_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)  # turno de Jarvis con los resultados
+    creada: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    terminada: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class AgentDefinition(Base):
@@ -257,7 +279,7 @@ class ProviderUsage(Base):
 
 
 # ---------- Gym 2.0 ----------
-# Los entrenos siguen en Areas/Gym.md (fuente de verdad, la rellenan Telegram y el importador de Hevy). Aquí solo
+# Los entrenos siguen en Areas/Gym.md (fuente de verdad, la rellenan Jarvis y el importador de Hevy). Aquí solo
 # lo que es del entrenador: rutinas y sesiones planificadas (con versiones), ajustes y alias de ejercicios,
 # sensaciones, decisiones, informes y la trazabilidad de lo importado de Hevy.
 
@@ -458,6 +480,9 @@ class PushSubscription(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_ok_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")
+    # Al tocar el aviso se abre la app nativa (personalos://) en vez del panel: para el iPhone con el panel instalado
+    # desde Safari solo para recibir avisos
+    abrir_app: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Action(Base):

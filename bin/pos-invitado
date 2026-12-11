@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Prepara un Linux nuevo (Ubuntu, dentro de WSL2 en Windows o de la máquina virtual del Mac) e instala Personal OS en él.
+# Lo lanzan las apps de Windows y Mac en su modo servidor; también vale a mano en un Ubuntu recién instalado.
+#   pos-invitado [--ref ETIQUETA|rama] [--repo URL] [--dir CARPETA] [--instancia NOMBRE] [--puerto N] [--sin-ordenadores]
+# Se ejecuta como el usuario normal (con sudo sin contraseña o con la contraseña a mano). Se puede repetir: lo hecho se salta.
+# Cada paso empieza con «== »; el último dice «POS-LISTO puerto=N» para que la app sepa que ha terminado.
+set -euo pipefail
+
+REPO="https://github.com/badia-41v4r0/personal-os.git"
+REF="" DIR="$HOME/personal-os" INST="pos" PUERTO="8770" EXTRA=()
+NODE_MAYOR=26
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ref) REF="$2"; shift 2 ;;
+    --repo) REPO="$2"; shift 2 ;;
+    --dir) DIR="$2"; shift 2 ;;
+    --instancia) INST="$2"; shift 2 ;;
+    --puerto) PUERTO="$2"; shift 2 ;;
+    --sin-ordenadores) EXTRA+=(--sin-ordenadores); shift ;;
+    *) echo "Opción desconocida: $1" >&2; exit 2 ;;
+  esac
+done
+[ "$(id -u)" != 0 ] || { echo "Ejecútalo con tu usuario, no como root" >&2; exit 1; }
+paso() { printf '== %s\n' "$*"; }
+
+paso "Paquetes del sistema"
+# cloud-init y las actualizaciones automáticas del primer arranque también usan apt: se espera a que suelten el candado.
+APT=(apt-get -o Acquire::ForceIPv4=true -o DPkg::Lock::Timeout=900 -o Acquire::Retries=3)
+sudo "${APT[@]}" update -q
+sudo DEBIAN_FRONTEND=noninteractive "${APT[@]}" install -y -q ca-certificates curl git jq python3 python3-venv bubblewrap \
+  iproute2 tzdata docker.io docker-compose-v2
+sudo usermod -aG docker "$USER"
+sudo systemctl enable --now docker >/dev/null 2>&1 || true
+
+paso "Sesión de systemd de tu usuario"
+sudo loginctl enable-linger "$USER"
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+for _ in $(seq 1 20); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+
+paso "uv"
+export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH"
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+
+paso "Node $NODE_MAYOR"
+if ! node -v 2>/dev/null | grep -q "^v$NODE_MAYOR\."; then
+  arq=$(uname -m); case "$arq" in x86_64) arq=x64 ;; aarch64|arm64) arq=arm64 ;; esac
+  base="https://nodejs.org/dist/latest-v$NODE_MAYOR.x"
+  tar=$(curl -fsSL "$base/SHASUMS256.txt" | awk -v a="linux-$arq.tar.xz" '$2 ~ a"$" {print $2; exit}')
+  tmp=$(mktemp -d); curl -fsSL "$base/$tar" -o "$tmp/$tar"
+  (cd "$tmp" && curl -fsSL "$base/SHASUMS256.txt" | grep " $tar\$" | sha256sum -c - >/dev/null)
+  rm -rf "$HOME/.local/node"; mkdir -p "$HOME/.local/node"
+  tar -xJf "$tmp/$tar" -C "$HOME/.local/node" --strip-components=1; rm -rf "$tmp"
+fi
+grep -q '.local/node/bin' "$HOME/.profile" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH"' >> "$HOME/.profile"
+
+paso "Código de Personal OS"
+if [ -z "$REF" ]; then
+  REF=$(curl -fsSL https://api.github.com/repos/badia-41v4r0/personal-os/releases/latest | jq -r '.tag_name // empty' || true)
+  REF="${REF:-main}"
+fi
+if [ -d "$DIR/.git" ]; then git -C "$DIR" fetch -q --depth 1 origin "$REF" && git -C "$DIR" checkout -q FETCH_HEAD
+else git clone -q --depth 1 --branch "$REF" "$REPO" "$DIR"; fi
+
+paso "Instalación (puede tardar un rato: web e imágenes de Docker)"
+cd "$DIR"
+# El grupo docker recién añadido aún no vale en esta sesión: sg lo aplica sin cerrar sesión.
+if [ -f .env ] && grep -q '^POS_INSTANCE=' .env; then
+  sg docker -c "bin/pos actualizar"
+else
+  sg docker -c "bin/pos instalar --instancia '$INST' --puerto '$PUERTO' ${EXTRA[*]:-}"
+fi
+
+puerto=$(sed -n 's/^POS_PORT=//p' .env)
+echo "POS-LISTO puerto=$puerto"

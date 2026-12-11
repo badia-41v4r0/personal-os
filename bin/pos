@@ -69,7 +69,7 @@ comprobar_requisitos() {
   version_ge "$py" 3.12 && ok "Python $py" || { fallo "Hace falta Python 3.12 o más (tienes $py)"; faltan=1; }
   command -v uv >/dev/null && ok "uv" || { fallo "Falta uv (https://docs.astral.sh/uv/)"; faltan=1; }
   local nv; nv=$(node -v 2>/dev/null | tr -d v || echo 0)
-  version_ge "$nv" 20 && ok "Node $nv" || { fallo "Hace falta Node 20 o más"; faltan=1; }
+  version_ge "$nv" 22 && ok "Node $nv" || { fallo "Hace falta Node 22 o más (recomendado: 26)"; faltan=1; }
   command -v git >/dev/null && ok "git" || { fallo "Falta git"; faltan=1; }
   command -v bwrap >/dev/null && ok "bubblewrap (Constructor y vista previa)" || aviso "Sin bubblewrap (bwrap): el Constructor no podrá personalizar el panel"
   command -v ss >/dev/null || aviso "Sin «ss»: no puedo comprobar si el puerto está libre"

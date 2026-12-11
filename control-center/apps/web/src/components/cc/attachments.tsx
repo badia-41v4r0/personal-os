@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { upload } from "@/lib/api";
 
-export const MAX_FILE = 20 * 1024 * 1024; // como Telegram
+export const MAX_FILE = 20 * 1024 * 1024; // 20 MB, como en el servidor
 export const MAX_FILES = 10;
 
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

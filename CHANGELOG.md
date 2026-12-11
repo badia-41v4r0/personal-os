@@ -6,6 +6,58 @@ sea 0.x, una versión menor (0.**2**.0) puede traer cambios que pidan hacer algo
 
 ## [Sin publicar]
 
+### Novedades
+
+- **App de iPhone.** Cliente nativo (SwiftUI) de tu propio servidor: Inicio, Jarvis, Bandeja (aprobar o rechazar),
+  Agenda y tus áreas (el panel dentro de la app, sin volver a entrar). Se empareja con un código del panel, recibe los
+  avisos en directo mientras está abierta y abre la pantalla de cada aviso. Se compila en GitHub Actions y se instala
+  con tu Apple ID gratuito y SideStore: `control-center/apps/ios/LEEME.md`.
+- **App de Windows.** Cliente nativo (WinUI 3, sin instalador: se descomprime y se abre `PersonalOS.exe`) de tu propio
+  servidor: Inicio, Jarvis (respuesta en directo, encargos y menciones con `@`), Bandeja (aprobar o rechazar), Agenda y
+  tus áreas (el panel dentro de la app, ya con sesión). Avisos como notificaciones de Windows mientras está abierta. Va
+  sin firmar (SmartScreen: «Más información → Ejecutar de todas formas»). Se compila en GitHub Actions para x64 y
+  ARM64: `control-center/apps/windows/LEEME.md`.
+- **Servidor en el Mac.** La app de Mac (Apple Silicon) puede ejecutar tu propio servidor de Personal OS dentro de una
+  máquina virtual Ubuntu 26.04 (Virtualization.framework, sin Docker Desktop): lo descarga, lo instala y lo gestiona
+  (arrancar, parar, actualizar, copia de seguridad, desinstalar), y se queda en la barra de menús. Ver
+  `control-center/apps/ios/LEEME.md`.
+- **Panel rediseñado («Calma»).** Colores y tipografía nuevos, claro y oscuro. Navegación por la barra de abajo en el
+  móvil (Inicio, Agenda, Jarvis, Bandeja, Áreas) y lateral en el ordenador, con tus áreas y Conocimiento. En el
+  ordenador el chat se puede acoplar a un lado de la página (pantalla dividida). Inicio es una portada de periódico
+  con edición de mañana y de noche, hecha con tus datos reales. La Bandeja pasa a ser un triaje: primero lo que
+  espera tu decisión, con qué pasa si apruebas o rechazas y unos segundos para deshacer; luego los avisos y las
+  solicitudes. La Agenda abre en el día, con línea de tiempo y huecos libres. Todas las áreas comparten cabecera.
+  No se pierde ninguna función.
+- **Preparado para las apps nativas.** Las apps de iPhone, Mac y Windows (en camino) entran con tu usuario y
+  contraseña o con un código de emparejamiento que sacas en Ajustes → Tú y tu cuenta → Dispositivos. Ahí ves también
+  todas tus sesiones abiertas (apps y navegadores) y puedes cerrar cualquiera. La API está documentada en
+  `control-center/docs/openapi.json`.
+- **Chat único (de prueba, se activa en Ajustes).** Un solo chat con tu asistente, que pasa a orquestar: los
+  asistentes de cada apartado (Agenda, Educación, Finanzas…) trabajan para él. Le encarga a cada uno lo suyo, ves
+  cada encargo con su estado y lo que ha hecho, y con el «+» o escribiendo «@» mencionas a un asistente para que se
+  lo pase. Cada asistente sigue viendo solo su apartado. Las conversaciones antiguas de cada apartado quedan para leer.
+- **Avisos para las apps.** Cada aviso llega al momento a las apps abiertas, y en Ajustes → Avisos puedes hacer que,
+  en un iPhone con el panel instalado desde Safari, tocar el aviso abra la app nativa en la misma pantalla. Nuevo
+  resumen ligero (`/api/v1/resumen`) para los widgets: próximos eventos, tareas, entregas y lo que espera tu decisión.
+
+### Cambios
+
+- **Telegram se retira:** los avisos llegan a la Bandeja del panel y a las apps (Web Push en el iPhone). Desaparecen el
+  módulo «Avisos por Telegram», sus campos en Ajustes → Conexiones, el endpoint `/v1/notify/telegram` del Host Agent,
+  el interruptor «Respuesta también por Telegram» del chat y la importación de CSV de Hevy desde la bandeja del bot.
+  `bin/telegram-send.sh` pasa a ser `bin/avisar.sh`, que solo deja el aviso en la carpeta de avisos del panel.
+
+- **Node 26.** El panel se compila y se prueba con Node 26 (LTS); el mínimo pasa de 20 (ya sin soporte) a 22. La
+  imagen de los motores usa `node:26` y la integración continua usa las versiones de las acciones de GitHub que ya no
+  dependen de Node 20.
+
+### Al actualizar
+### Al actualizar
+
+- La base se actualiza sola (migraciones 0024 a 0026). Hace falta Node 22 o más en el PC (recomendado 26): `node -v`.
+- La imagen de los motores se reconstruye (`node:26`).
+- `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env` ya no se usan y se pueden borrar.
+
 ## [0.1.5] — 2026-12-10
 
 ### Novedades

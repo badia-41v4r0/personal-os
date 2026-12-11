@@ -122,7 +122,7 @@ export default function Bienvenida() {
           <CardHeader><CardTitle>¡Listo!</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p>En Inicio está {asistente()}, que lo ve todo. Cada apartado tiene su propio asistente y, la primera vez que lo abras, te ofrecerá configurarlo contigo.</p>
-            <p className="text-muted-foreground">Cuentas como Google, GitHub o Telegram se conectan en Ajustes → Conexiones cuando las necesites.</p>
+            <p className="text-muted-foreground">Cuentas como Google o GitHub se conectan en Ajustes → Conexiones cuando las necesites.</p>
             <div className="flex justify-end">
               <Button disabled={busy} onClick={() => guardar(async () => {
                 await api("/instancia/config/onboarding", { method: "PUT", body: JSON.stringify({ hecho: true, apartados: { ...inst.onboarding.apartados, inicio: "hecho", sistema: "hecho" } }) });

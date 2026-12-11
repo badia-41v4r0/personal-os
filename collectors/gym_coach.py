@@ -1385,7 +1385,7 @@ def _objetivos_mes(prog, retro, est, previstas, hechas) -> list[str]:
 
 
 def texto_informe(d: dict) -> str:
-    """Resumen corto (para Telegram), solo con datos del informe."""
+    """Resumen corto (para avisos), solo con datos del informe."""
     t = "Semana" if d["tipo"] == "semanal" else "Mes"
     lin = [f"🏋️ {t} {d['desde']} → {d['hasta']}",
            f"Sesiones: {d['sesiones_hechas']}" + (f"/{d['sesiones_previstas']} ({d['cumplimiento']} %)" if d["sesiones_previstas"] else ""),

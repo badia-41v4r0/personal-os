@@ -1,7 +1,7 @@
 // Web Push del panel. En iPhone solo funciona con el panel instalado en la pantalla de inicio y abierto desde ese icono.
 import { api, post } from "./api";
 
-export type PushDevice = { id: number; label: string; host: string; created_at: string; last_ok_at: string | null; last_error: string };
+export type PushDevice = { id: number; label: string; host: string; created_at: string; last_ok_at: string | null; last_error: string; abrir_app: boolean };
 export type PushConfig = { public_key: string; subscriptions: PushDevice[] };
 
 export const pushSupported = () =>

@@ -1,0 +1,42 @@
+<Application
+    x:Class="PersonalOS.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Paleta «Calma» (privado/diseno/6-fusion.html). El código usa los mismos valores en Ui/Calma.cs. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CalmaBg" Color="#F7F4EF" />
+                    <SolidColorBrush x:Key="CalmaSurface" Color="#FFFDFA" />
+                    <SolidColorBrush x:Key="CalmaFill" Color="#EFEAE2" />
+                    <SolidColorBrush x:Key="CalmaLine" Color="#E6E0D6" />
+                    <SolidColorBrush x:Key="CalmaInk" Color="#2B2723" />
+                    <SolidColorBrush x:Key="CalmaT2" Color="#6F675D" />
+                    <SolidColorBrush x:Key="CalmaAcc" Color="#557A66" />
+                    <SolidColorBrush x:Key="CalmaAccSoft" Color="#E4ECE5" />
+                    <SolidColorBrush x:Key="CalmaBad" Color="#B0503C" />
+                    <SolidColorBrush x:Key="CalmaPaper" Color="#F4EEE1" />
+                    <SolidColorBrush x:Key="CalmaRed" Color="#AE2418" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CalmaBg" Color="#161513" />
+                    <SolidColorBrush x:Key="CalmaSurface" Color="#201E1B" />
+                    <SolidColorBrush x:Key="CalmaFill" Color="#2A2723" />
+                    <SolidColorBrush x:Key="CalmaLine" Color="#2F2B27" />
+                    <SolidColorBrush x:Key="CalmaInk" Color="#EEE8DF" />
+                    <SolidColorBrush x:Key="CalmaT2" Color="#A89F93" />
+                    <SolidColorBrush x:Key="CalmaAcc" Color="#8FBA9F" />
+                    <SolidColorBrush x:Key="CalmaAccSoft" Color="#248FBA9F" />
+                    <SolidColorBrush x:Key="CalmaBad" Color="#E08A76" />
+                    <SolidColorBrush x:Key="CalmaPaper" Color="#1B1916" />
+                    <SolidColorBrush x:Key="CalmaRed" Color="#E0705F" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

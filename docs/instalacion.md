@@ -11,7 +11,7 @@ Solo Linux. En Windows, dentro de WSL2: ver [Windows con WSL2](#windows-con-wsl2
 | Linux con systemd (sesión de usuario) | Servicios y temporizadores |
 | Docker y `docker compose`, con tu usuario en el grupo `docker` | Contenedores de los turnos de IA y ordenadores virtuales |
 | Python 3.12 o más y [uv](https://docs.astral.sh/uv/) | Backend y recopiladores |
-| Node 20 o más | Compilar la web |
+| Node 26 (mínimo 22) | Compilar la web |
 | git | Actualizar |
 | Una CLI de IA: `claude`, `codex` u `opencode` | El motor (se elige en la bienvenida) |
 
@@ -80,7 +80,7 @@ docker compose version
 | git | Con el gestor de paquetes (`apt install git`, `dnf install git`, `pacman -S git`) |
 | Python 3.12 o más | Viene en Ubuntu 24.04+, Fedora 40+ y Arch. Comprueba con `python3 --version` |
 | uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` (y abre otra terminal) |
-| Node 20 o más | Con el gestor de paquetes si te da 20+, o con [nvm](https://github.com/nvm-sh/nvm): `nvm install 22` |
+| Node 26 (mínimo 22) | Con el gestor de paquetes si te da 22+, o con [nvm](https://github.com/nvm-sh/nvm): `nvm install 26` |
 
 Opcional: `sudo loginctl enable-linger $USER` para que el panel siga funcionando con tu sesión cerrada.
 
@@ -146,7 +146,7 @@ Entra con **`admin` / `admin`**.
 2. **Bienvenida:** tu nombre, **cómo quieres llamar a tu asistente** (por defecto Jarvis), tus áreas, el motor de IA y
    los módulos. Si eliges Claude, pega ahí el token del paso 3 (se guarda en el `.env` del PC con permisos 600).
 3. **Inicio** te enseña «Te falta por configurar»: cada punto lleva directo a donde se hace (conectar Google, el
-   campus, Telegram…). Desaparece cuando no queda nada.
+   campus…). Desaparece cuando no queda nada.
 
 ### 7. Opcional: más servicios en Docker
 

@@ -12,7 +12,7 @@ self.addEventListener("push", (e) => {
       body: d.body || "",
       icon: "/icons/icon-192.png",
       tag: d.id ? `aviso-${d.id}` : undefined,
-      data: { url: d.url || "/bandeja/" },
+      data: { url: d.url || "/bandeja/", app: !!d.app, id: d.id },
     }),
   );
 });
@@ -21,7 +21,12 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   // Solo rutas del propio panel
   const url = new URL(e.notification.data?.url || "/bandeja/", self.location.origin);
-  const target = url.origin === self.location.origin ? url.href : `${self.location.origin}/avisos/`;
+  let target = url.origin === self.location.origin ? url.href : `${self.location.origin}/avisos/`;
+  // Este dispositivo usa la app nativa: una página del panel la abre con su enlace propio (personalos://)
+  if (e.notification.data?.app) {
+    const ruta = url.origin === self.location.origin ? url.pathname + url.search : "/bandeja/";
+    target = `${self.location.origin}/abrir-app/?ruta=${encodeURIComponent(ruta)}&aviso=${e.notification.data?.id ?? ""}`;
+  }
   e.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

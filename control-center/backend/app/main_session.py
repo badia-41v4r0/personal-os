@@ -1,4 +1,4 @@
-"""Session Manager de la sesión principal (la de Telegram, en tmux).
+"""Session Manager de la sesión principal (modo heredado «tmux»).
 
 - Seguidor: lee el JSONL más reciente cada segundo y publica `chat.updated` (solo offset e id de sesión;
   el contenido se pide a /sessions/main/messages, así SQLite no copia la conversación).
@@ -33,8 +33,8 @@ _current: dict[str, str | None] = {"run": None}
 def ensure_main_session() -> None:
     with session_scope() as db:
         if db.get(ChatSession, MAIN_ID) is None:
-            db.add(ChatSession(id=MAIN_ID, kind="main", name=f"{asistente()} (compartida con Telegram)",
-                               description="Sesión principal en tmux; la misma que usa Telegram, la voz y los timers.",
+            db.add(ChatSession(id=MAIN_ID, kind="main", name=f"{asistente()} (sesión principal)",
+                               description="Sesión principal en tmux; la misma que usan la voz y los timers.",
                                agent_id=None, workdir="/workspace", model="sonnet"))
         # Recuperación: lo que quedó a medias al pararse el backend no se reenvía (podría duplicarse)
         for r in db.scalars(select(AgentRun).where(AgentRun.session_id == MAIN_ID,
@@ -43,13 +43,12 @@ def ensure_main_session() -> None:
             r.error = "El backend se reinició con la ejecución pendiente; no se reenvía para no duplicarla."
 
 
-def submit(text: str, telegram: bool, actor: str) -> dict:
+def submit(text: str, actor: str) -> dict:
     run_id = str(uuidlib.uuid4())
     with session_scope() as db:
-        db.add(AgentRun(id=run_id, session_id=MAIN_ID, agent_id="jarvis", channel="web", status="queued",
-                        usage={"telegram": telegram}))
+        db.add(AgentRun(id=run_id, session_id=MAIN_ID, agent_id="jarvis", channel="web", status="queued"))
         db.add(Message(session_id=MAIN_ID, role="user", channel="web", content=text, run_id=run_id))
-        events.audit(db, actor, "chat.main.send", target=run_id, chars=len(text), telegram=telegram)
+        events.audit(db, actor, "chat.main.send", target=run_id, chars=len(text))
         events.publish("run.queued", {"run_id": run_id, "session_id": MAIN_ID, "position": _queue.qsize() + 1}, db=db)
     _queue.put_nowait(run_id)
     return {"run_id": run_id, "status": "queued", "position": _queue.qsize()}
@@ -118,7 +117,6 @@ async def _worker() -> None:
             if run is None or run.status != "queued":
                 continue
             text = db.scalar(select(Message.content).where(Message.run_id == run_id))
-            telegram = bool((run.usage or {}).get("telegram"))
         _current["run"] = run_id
         try:
             path = transcript.latest(folder)
@@ -126,7 +124,7 @@ async def _worker() -> None:
             _set(run_id, status="running", started_at=utcnow())
             events.publish("run.started", {"run_id": run_id, "session_id": MAIN_ID})
             await hostagent.call("/v1/jarvis/prompt", method="POST", timeout=180,
-                                 json={"run_id": run_id, "text": text, "telegram": telegram})
+                                 json={"run_id": run_id, "text": text})
             if path is None:
                 path = transcript.latest(folder)
             await _wait_turn(run_id, path, offset)

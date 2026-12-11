@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { useAct, Field, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader, usePanel } from "@/components/cc/shell";
+import { usePanel } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -575,7 +576,7 @@ export default function ComprasPage() {
 
   return (
     <>
-      <PageHeader title="Compras" description="Lo que quieres comprar, ordenado en carpetas." />
+      <AreaHeader href="/compras/" title="Compras" summary="Lo que quieres comprar, ordenado en carpetas." cifra={datos.data ? { valor: String(cosas.filter((x) => x.estado === "pendiente").length), etiqueta: "por comprar" } : null} />
       {datos.error && <ErrorState message={datos.error} />}
       {!datos.data && !datos.error && <Loading rows={4} />}
       {datos.data && carpetas.length === 0 && (

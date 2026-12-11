@@ -15,7 +15,6 @@ import {
   type Comparacion, day, errMsg, type ExIndex, kg, Msg, MUSCULO, musc, NivelBadge, type Plan, selectCls, type Serie, SerieChips, serie, SESIONES, type Workout,
 } from "./common";
 import { ComparacionView } from "./training";
-import { asistente } from "@/lib/asistente";
 
 type Detail = Omit<Workout, "ejercicios"> & {
   ejercicios: { id: string; nombre: string; series: Serie[]; volumen: number; efectivas: number; notas: string; tipo: string; principales: string[]; secundarios: string[]; raw: string }[];
@@ -27,7 +26,7 @@ type Top = { peso: number | null; reps: number; e1rm: number | null } | null;
 type Cmp = { a: Workout; b: Workout; ejercicios: { id: string; nombre: string; a: { top: Top; series: number; volumen: number } | null; b: { top: Top; series: number; volumen: number } | null }[] };
 type Imp = { id: number; fecha: string; fuente: string; archivo: string; estado: string; errores: string[];
   resumen: { desde: string | null; entrenos: number; nuevos: { fecha: string; sesion: string; titulo: string; duracion_min: number | null; ejercicios: number; bloque: string }[]; ya_registrados: { fecha: string; titulo: string }[]; misma_fecha: { fecha: string; titulo: string }[]; avisos: string[]; aplicadas?: number } };
-type Imports = { importaciones: Imp[]; telegram: { archivo: string; tamano: number; fecha: string; importado: boolean }[]; bandeja: string; trazas: number };
+type Imports = { importaciones: Imp[]; trazas: number };
 
 export function WorkoutDetail({ id }: { id: string }) {
   const { data, error } = useApi<Detail>(`/gym/workouts/${id}`);
@@ -137,7 +136,7 @@ function Importar() {
   };
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-xs text-muted-foreground">Hevy no tiene API sin Pro: exporta el CSV (Perfil → Ajustes → Exportar datos) y súbelo aquí o mándalo a {asistente()} por Telegram. Solo se añaden a Gym.md los días que aún no están; antes ves la vista previa.</p>
+      <p className="text-xs text-muted-foreground">Hevy no tiene API sin Pro: exporta el CSV (Perfil → Ajustes → Exportar datos) y súbelo aquí. Solo se añaden a Gym.md los días que aún no están; antes ves la vista previa.</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 hover:bg-muted"><Upload className="size-4" /> {archivo || "Elegir CSV"}
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (e) => {
@@ -151,19 +150,6 @@ function Importar() {
         <label className="text-xs text-muted-foreground">Desde (opcional) <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="inline-flex w-auto" /></label>
         <Button size="sm" disabled={!texto || busy} onClick={() => run(() => post<Imp>("/gym/import/hevy", { texto, archivo, desde: desde || undefined }))}>Vista previa</Button>
       </div>
-      {(imp.data?.telegram.length ?? 0) > 0 && (
-        <div>
-          <div className="text-xs text-muted-foreground">CSV de Hevy recibidos por Telegram</div>
-          <ul className="mt-1 divide-y divide-border">
-            {imp.data!.telegram.map((t) => (
-              <li key={t.archivo} className="flex items-center justify-between gap-2 py-1.5 text-xs">
-                <span className="min-w-0 truncate">{t.archivo} · {t.fecha.replace("T", " ")}{t.importado && " · ya importado"}</span>
-                <Button size="xs" variant="outline" disabled={busy} onClick={() => run(() => post<Imp>("/gym/import/hevy", { telegram: t.archivo, desde: desde || undefined }))}>Vista previa</Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {prev && (
         <div className="space-y-2 rounded-lg border border-border p-3">
           <div className="font-medium">Vista previa ({prev.archivo || prev.fuente}) · {prev.resumen.entrenos} entrenos en el CSV</div>

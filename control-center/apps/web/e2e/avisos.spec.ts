@@ -8,7 +8,7 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 
 test("la app se puede instalar: manifest, iconos y service worker", async ({ request }) => {
@@ -26,8 +26,10 @@ test("la app se puede instalar: manifest, iconos y service worker", async ({ req
 test("la bandeja muestra los avisos y se marcan como leídos", async ({ page, isMobile }) => {
   await login(page);
   await page.goto("/bandeja/?t=avisos");
-  await expect(page.getByRole("heading", { name: "Avisos" })).toBeVisible();
-  await expect(page.getByText("Aviso de la prueba E2E").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^Avisos/ })).toHaveAttribute("aria-selected", "true");
+  // Con datos de prueba (CC_E2E_DATOS=1) sale el aviso sembrado; sin ellos, el estado vacío
+  if (process.env.CC_E2E_DATOS === "1") await expect(page.getByText("Aviso de la prueba E2E").first()).toBeVisible();
+  else await expect(page.getByRole("region", { name: "Lista" })).toBeVisible();
   if (isMobile) {
     await expect(page.getByRole("link", { name: /^Bandeja/ }).first()).toBeVisible();
   }

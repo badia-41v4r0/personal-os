@@ -15,7 +15,7 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 
 test("chat flotante: plegado, desplegado y agente de cada apartado", async ({ page }, info) => {
@@ -27,19 +27,19 @@ test("chat flotante: plegado, desplegado y agente de cada apartado", async ({ pa
   await expect(barra).toBeVisible();
   await shot(page, "plegado", info.project.name);
 
-  // En Educación, la barra es del tutor
-  await page.goto("/educacion/");
-  await expect(page.getByRole("textbox", { name: "Pregunta a Tutor…" })).toBeVisible();
+  // En Entrenamiento, la barra es del entrenador (Coach)
+  await page.goto("/entrenamiento/");
+  await expect(page.getByRole("textbox", { name: "Pregunta a Coach…" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Abrir el chat con Tutor" }).click();
-  const chat = page.getByRole("dialog", { name: "Chat con Tutor" });
+  await page.getByRole("button", { name: "Abrir el chat con Coach" }).click();
+  const chat = page.getByRole("dialog", { name: "Chat con Coach" });
   await expect(chat.getByRole("heading", { name: "¿En qué te ayudo?" })).toBeVisible();
   await shot(page, "desplegado", info.project.name);
 
   // Se puede cambiar a otro agente desde el selector
-  await chat.getByRole("button", { name: "Tutor", exact: false }).first().click();
-  await chat.getByRole("option", { name: /Finanzas/ }).click();
-  await expect(page.getByRole("dialog", { name: "Chat con Finanzas" })).toBeVisible();
+  await chat.getByRole("button", { name: "Coach", exact: false }).first().click();
+  await chat.getByRole("option", { name: /Salud/ }).click();
+  await expect(page.getByRole("dialog", { name: "Chat con Salud" })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -50,18 +50,18 @@ test("chat flotante: pregunta, pasos en directo e historial", async ({ page }, i
   test.skip(!ENVIAR, "solo con CC_E2E_CHAT=1");
   test.setTimeout(90_000);
   await login(page);
-  await page.goto("/educacion/");
+  await page.goto("/entrenamiento/");
   const pregunta = `¿Cuándo entrego la PEC2? ${Date.now()}`;
-  await page.getByRole("textbox", { name: "Pregunta a Tutor…" }).fill(pregunta);
+  await page.getByRole("textbox", { name: "Pregunta a Coach…" }).fill(pregunta);
   await page.keyboard.press("Enter");
-  const chat = page.getByRole("dialog", { name: "Chat con Tutor" });
+  const chat = page.getByRole("dialog", { name: "Chat con Coach" });
   await expect(chat.locator("section").getByText(pregunta, { exact: true }).last()).toBeVisible();
   await expect(chat.getByRole("button", { name: "Parar la respuesta" })).toBeVisible();
   await page.waitForTimeout(2500);
   await shot(page, "trabajando", info.project.name);
   // Plegado mientras trabaja: la barra dice qué está haciendo y vuelve a abrir el chat
   await page.keyboard.press("Escape");
-  const aviso = page.getByRole("button", { name: /Tutor · .*Ver$/ });
+  const aviso = page.getByRole("button", { name: /Coach · .*Ver$/ });
   await expect(aviso).toBeVisible();
   await shot(page, "plegado-trabajando", info.project.name);
   await aviso.click();
@@ -73,7 +73,7 @@ test("chat flotante: pregunta, pasos en directo e historial", async ({ page }, i
 
   // Sale en el historial y se puede empezar otra
   if (info.project.name === "movil") await chat.getByRole("button", { name: "Ver conversaciones" }).click();
-  const historial = chat.getByRole("navigation", { name: "Conversaciones con Tutor" });
+  const historial = chat.getByRole("navigation", { name: "Conversaciones con Coach" });
   await expect(historial.getByRole("button", { name: pregunta })).toBeVisible();
   await shot(page, "historial", info.project.name);
   await chat.getByRole("button", { name: "Nueva conversación" }).first().click();

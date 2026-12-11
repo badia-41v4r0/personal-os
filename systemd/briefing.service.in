@@ -1,5 +1,5 @@
 [Unit]
-Description=@INST@: briefing de la mañana por Telegram
+Description=@INST@: briefing de la mañana
 
 [Service]
 Environment=POS_INSTANCE=@INST@ POS_TZ=@TZ@

@@ -33,7 +33,6 @@ export function PorConfigurar() {
   }
   const sinConectar = (id: string) => integ.data!.some((i) => i.id === id && i.activa && i.estado === "sin_conectar");
   if (sinConectar("google")) pasos.push({ id: "google", texto: "Conecta tu cuenta de Google", detalle: "Para ver tu calendario en la Agenda.", href: "/ajustes/conexiones/" });
-  if (sinConectar("telegram")) pasos.push({ id: "telegram", texto: "Pon el bot de Telegram", detalle: "Has activado los avisos por Telegram pero falta el token.", href: "/ajustes/conexiones/" });
   const ap = inst.onboarding.apartados;
   const porConfigurar = inst.modulos.filter((m) => m.activo && !m.nucleo && m.web.length > 0 && ap[m.id] !== "hecho");
   const edu = porConfigurar.find((m) => m.id === "educacion");

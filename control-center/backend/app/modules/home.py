@@ -155,8 +155,6 @@ INTEGRACIONES = (
     ("campus", "Campus de estudios", "El tutor lee tu campus desde su ordenador virtual", "manual:Sesión en el ordenador del campus",
      ("educacion",), "Abre el ordenador «Campus» e inicia sesión tú una vez."),
     ("hevy", "Hevy", "Entrenos", "manual:Por importación: sin API, requiere Pro", ("gym",), "Importa el CSV en Entrenamiento → Historial."),
-    ("telegram", "Telegram", "Copia de las alertas críticas (solo salida)", "env:TELEGRAM_BOT_TOKEN", ("telegram",),
-     "Crea un bot con @BotFather y pon aquí su token y tu chat id."),
     ("tmdb", "TMDB", "Ocio: carátulas e información de pelis y series", "ajuste:tmdb_token", ("ocio",),
      "Opcional. Crea un token de lectura en themoviedb.org y ponlo como CC_TMDB_TOKEN en data/control-center/secrets.env; después, bin/pos actualizar."),
     ("obsidian", "Obsidian", "Tu vault, sincronizada con Syncthing si quieres", "manual:Vault local", ("conocimiento",),

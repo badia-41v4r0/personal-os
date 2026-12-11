@@ -47,7 +47,7 @@ export function AlertsCard({ compact = false }: { compact?: boolean }) {
                 <div className="min-w-0">
                   <div>{a.title} <span className="text-xs text-muted-foreground">· {LABEL[a.severity]}</span></div>
                   {a.detail && <div className="text-xs text-muted-foreground">{a.detail}</div>}
-                  <div className="text-[11px] text-muted-foreground">desde {timeAgo(a.started_at)}{a.notified ? " · avisada por Telegram" : ""}</div>
+                  <div className="text-[11px] text-muted-foreground">desde {timeAgo(a.started_at)}{a.notified ? " · avisada en la Bandeja" : ""}</div>
                 </div>
               </div>
               {!compact && <Button size="xs" variant="ghost" onClick={() => dismiss(a.id)} title="Se volverá a abrir si el problema sigue">Descartar</Button>}

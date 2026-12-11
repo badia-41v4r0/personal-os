@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "cn";
 import { visible } from "@/lib/instancia";
 import { AJUSTES, AJUSTES_GROUPS, isActive, type NavItem } from "./nav";
+import { Pestanas as PestanasPagina } from "./pagina";
 import { usePanel } from "./shell";
 
 /** Menú de Ajustes: columna en el PC, desplegable en el móvil. */
@@ -54,14 +55,6 @@ export function AjustesNav() {
 /** Pestañas enlazadas (cada una es una página). */
 export function Pestanas({ items, label }: { items: NavItem[]; label: string }) {
   const path = usePathname();
-  return (
-    <nav aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-border">
-      {items.map(({ href, label: l }) => (
-        <Link key={href} href={href} aria-current={isActive(href, path) ? "page" : undefined}
-          className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", isActive(href, path) && "border-primary font-medium text-foreground")}>
-          {l}
-        </Link>
-      ))}
-    </nav>
-  );
+  const actual = items.find((i) => isActive(i.href, path))?.href ?? "";
+  return <PestanasPagina label={label} actual={actual} items={items.map((i) => ({ key: i.href, label: i.label, href: i.href }))} />;
 }

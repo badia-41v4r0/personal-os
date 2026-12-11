@@ -242,7 +242,6 @@ def test_credenciales_del_env(tmp_path, monkeypatch):
     assert r.status_code == 200 and r.json()["CLAUDE_CODE_OAUTH_TOKEN"] is True and tok not in r.text
     assert env.read_text() == f"POS_INSTANCE=posdev\nCLAUDE_CODE_OAUTH_TOKEN={tok}\n"  # el resto, igual
     assert oct(env.stat().st_mode & 0o777) == "0o600"
-    assert c.put("/v1/credenciales/TELEGRAM_CHAT_ID", json={"valor": "-100123"}, headers=h).json()["TELEGRAM_CHAT_ID"] is True
-    assert env.read_text().endswith("TELEGRAM_CHAT_ID=-100123\n")
-    assert c.delete("/v1/credenciales/TELEGRAM_CHAT_ID", headers=h).json()["TELEGRAM_CHAT_ID"] is False
+    assert c.put("/v1/credenciales/TELEGRAM_CHAT_ID", json={"valor": "-100123"}, headers=h).status_code == 404  # retirada
+    assert c.delete("/v1/credenciales/CLAUDE_CODE_OAUTH_TOKEN", headers=h).json()["CLAUDE_CODE_OAUTH_TOKEN"] is False
     assert tok not in (tmp_path / "hostagent-audit.jsonl").read_text()

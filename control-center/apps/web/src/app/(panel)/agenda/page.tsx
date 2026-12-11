@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Mail, RefreshCw, ListChecks, Newspaper } from "lucide-react";
+import { BookOpen, RefreshCw, Sparkles } from "lucide-react";
 import { cn } from "cn";
-import { PageHeader, usePanel } from "@/components/cc/shell";
+import { usePanel } from "@/components/cc/shell";
+import { AreaHeader, Seccion } from "@/components/cc/pagina";
+import { preguntarAlChat } from "@/components/cc/chat/chat-flotante";
 import { ErrorState, Loading } from "@/components/cc/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { TaskCheck } from "@/components/cc/task-check";
 import { UnifiedCalendar } from "@/components/cc/unified-calendar";
 import { useApi } from "@/lib/hooks";
@@ -28,17 +30,21 @@ type Agenda = {
 };
 
 const CUENTA: Record<string, string> = { gmail: "Gmail", secundaria: "Segunda cuenta", zoho: "Zoho Mail" };
-const dayLabel = (iso: string, hoy: string) => {
-  if (iso === hoy) return "Hoy";
-  const d = new Date(iso + "T12:00:00");
-  return d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" });
-};
+
+/** «Diciembre · semana 50» (semana ISO). */
+function semanaActual(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const n = Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+  const mes = d.toLocaleDateString("es-ES", { month: "long" });
+  return `${mes[0].toUpperCase()}${mes.slice(1)} · semana ${n}`;
+}
 
 function TareaRow({ t, onDone }: { t: Tarea; onDone?: () => void }) {
   const AREA = usePanel().inst?.areas ?? {};
   return (
-    <li className="flex items-start justify-between gap-2 py-1.5 text-sm">
-      <span className="flex min-w-0 items-start gap-2"><TaskCheck texto={t.texto} onDone={onDone} className="mt-0.5" /><span className={cn("min-w-0", t.atrasada && "text-warning")}>{t.texto}</span></span>
+    <li className="flex items-start justify-between gap-2 py-2.5 text-sm">
+      <span className="flex min-w-0 items-start gap-2.5"><TaskCheck texto={t.texto} onDone={onDone} className="mt-0.5 size-[22px] before:-inset-3" /><span className={cn("min-w-0", t.atrasada && "text-warning")}>{t.texto}</span></span>
       <span className="flex shrink-0 items-center gap-1.5">
         <Badge variant="outline" className="h-5 text-[10px] font-normal">{AREA[t.area] ?? t.area}</Badge>
         {t.fecha && <span className="text-xs text-muted-foreground">{t.fecha.slice(5)}</span>}
@@ -51,70 +57,66 @@ export default function AgendaPage() {
   const a = useApi<Agenda>("/agenda?dias=7", 300_000);
   return (
     <>
-      <PageHeader
+      <AreaHeader
+        href="/agenda/"
         title="Agenda"
-        description="Todo tu día en un calendario: Google (sin Family), uni, tareas, trabajo, gym y vida."
-        actions={<Button variant="outline" size="sm" onClick={() => a.reload()}><RefreshCw /> Actualizar resumen</Button>}
+        summary={<><span className="font-medium text-foreground/80">{semanaActual()}</span> · Google (sin Family), uni, tareas, trabajo, gym y vida en un calendario.</>}
+        actions={<>
+          <Button variant="outline" className="h-11 rounded-full px-4 lg:h-8" onClick={() => preguntarAlChat("agenda", "Con mi agenda y mis tareas, dime qué debería hacer hoy y en qué orden.")}><Sparkles /> Planificar mi día</Button>
+          <Button variant="outline" className="h-11 rounded-full px-4 lg:h-8" onClick={() => a.reload()}><RefreshCw /> Actualizar resumen</Button>
+        </>}
       />
       <UnifiedCalendar />
-      {a.error && <ErrorState message={a.error} />}
-      {!a.data && !a.error && <Loading rows={8} />}
+      {a.error && <div className="mt-6"><ErrorState message={a.error} /></div>}
+      {!a.data && !a.error && <div className="mt-6"><Loading rows={8} /></div>}
       {a.data && (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <div className="space-y-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2"><ListChecks className="size-4" /> Tareas de hoy</CardTitle>
-                <Link href="/tareas/" className="-my-1 py-1 text-xs text-primary hover:underline">Todas</Link>
-              </CardHeader>
-              <CardContent>
-                {!a.data.tareas.hoy?.length && <p className="text-sm text-muted-foreground">Nada para hoy.</p>}
-                <ul className="divide-y divide-border">{a.data.tareas.hoy?.map((t, i) => <TareaRow key={i} t={t} onDone={a.reload} />)}</ul>
-                {(a.data.tareas.hechas_hoy?.length ?? 0) > 0 && <p className="mt-2 text-xs text-success">{a.data.tareas.hechas_hoy!.length} hechas hoy</p>}
-              </CardContent>
-            </Card>
+        <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <Seccion titulo="Tareas de hoy" aside={<Link href="/tareas/" className="inline-flex min-h-11 items-center px-1 text-primary hover:underline lg:min-h-0">Todas</Link>}>
+            <Card><CardContent>
+              {!a.data.tareas.hoy?.length && <p className="text-sm text-muted-foreground">Nada para hoy.</p>}
+              <ul className="divide-y divide-border">{a.data.tareas.hoy?.map((t, i) => <TareaRow key={i} t={t} onDone={a.reload} />)}</ul>
+              {(a.data.tareas.hechas_hoy?.length ?? 0) > 0 && <p className="mt-2 text-xs text-success">{a.data.tareas.hechas_hoy!.length} hechas hoy</p>}
+            </CardContent></Card>
+          </Seccion>
 
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Mail className="size-4" /> Correo sin leer (24 h)</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {Object.keys(a.data.correo).length === 0 && <p className="text-sm text-muted-foreground">Sin cuentas conectadas.</p>}
-                {Object.entries(a.data.correo).map(([cuenta, v]) => (
-                  <div key={cuenta}>
-                    <div className="mb-1 text-xs font-medium">{CUENTA[cuenta] ?? cuenta}</div>
-                    {v.error && <p className="text-xs text-destructive">{v.error}</p>}
-                    {v.mensajes?.length === 0 && <p className="text-xs text-muted-foreground">Nada sin leer.</p>}
-                    <ul className="space-y-1">
-                      {v.mensajes?.map((m, i) => (
-                        <li key={String(m.id ?? i)} className="text-xs">
-                          <div className="truncate">{String(m.asunto ?? m.subject ?? "(sin asunto)")}</div>
-                          <div className="truncate text-muted-foreground">{String(m.de ?? m.from ?? "")}</div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                <p className="text-[11px] text-muted-foreground">Contenido externo: se muestra como dato. Para leer o responder, pídeselo a {asistente()} (solo borradores).</p>
-              </CardContent>
-            </Card>
+          <Seccion titulo="Correo sin leer (24 h)">
+            <Card><CardContent className="space-y-3">
+              {Object.keys(a.data.correo).length === 0 && <p className="text-sm text-muted-foreground">Sin cuentas conectadas.</p>}
+              {Object.entries(a.data.correo).map(([cuenta, v]) => (
+                <div key={cuenta}>
+                  <div className="mb-1 text-xs font-medium">{CUENTA[cuenta] ?? cuenta}</div>
+                  {v.error && <p className="text-xs text-destructive">{v.error}</p>}
+                  {v.mensajes?.length === 0 && <p className="text-xs text-muted-foreground">Nada sin leer.</p>}
+                  <ul className="space-y-1.5">
+                    {v.mensajes?.map((m, i) => (
+                      <li key={String(m.id ?? i)} className="text-xs">
+                        <div className="truncate text-sm">{String(m.asunto ?? m.subject ?? "(sin asunto)")}</div>
+                        <div className="truncate text-muted-foreground">{String(m.de ?? m.from ?? "")}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="text-[11px] text-muted-foreground">Contenido externo: se muestra como dato. Para leer o responder, pídeselo a {asistente()} (solo borradores).</p>
+            </CardContent></Card>
+          </Seccion>
 
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Newspaper className="size-4" /> Resúmenes</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <Link href={`/conocimiento/?p=${encodeURIComponent(a.data.digest.path)}`} className="-my-1 flex items-center gap-2 py-1 hover:text-primary"><BookOpen className="size-3.5" /> Digest de hoy</Link>
-                {[["Briefings", a.data.briefings], ["Diario", a.data.diario]].map(([t, list]) => (
-                  <div key={t as string}>
-                    <div className="mb-1 text-xs text-muted-foreground">{t as string}</div>
-                    {(list as { path: string; name: string }[]).length === 0 && <p className="text-xs text-muted-foreground">Ninguno</p>}
-                    <ul className="space-y-0.5">
-                      {(list as { path: string; name: string }[]).map((x) => (
-                        <li key={x.path}><Link href={`/conocimiento/?p=${encodeURIComponent(x.path)}`} className="inline-block py-1 text-xs hover:text-primary">{x.name}</Link></li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
+          <Seccion titulo="Resúmenes">
+            <Card><CardContent className="space-y-3 text-sm">
+              <Link href={`/conocimiento/?p=${encodeURIComponent(a.data.digest.path)}`} className="flex min-h-11 items-center gap-2 hover:text-primary"><BookOpen className="size-4" /> Digest de hoy</Link>
+              {[["Briefings", a.data.briefings], ["Diario", a.data.diario]].map(([t, list]) => (
+                <div key={t as string}>
+                  <div className="mb-1 text-xs text-muted-foreground">{t as string}</div>
+                  {(list as { path: string; name: string }[]).length === 0 && <p className="text-xs text-muted-foreground">Ninguno</p>}
+                  <ul>
+                    {(list as { path: string; name: string }[]).map((x) => (
+                      <li key={x.path}><Link href={`/conocimiento/?p=${encodeURIComponent(x.path)}`} className="flex min-h-11 items-center text-sm hover:text-primary lg:min-h-8">{x.name}</Link></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </CardContent></Card>
+          </Seccion>
         </div>
       )}
     </>

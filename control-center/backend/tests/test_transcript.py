@@ -2,7 +2,7 @@ import json
 
 from app.adapters import transcript
 
-TG = ('<channel source="plugin:telegram:telegram" chat_id="1" message_id="307" user="ana" user_id="1" '
+TG = ('<channel source="canal-externo" chat_id="1" message_id="307" user="ana" user_id="1" '
       'ts="2026-10-24T17:42:34.000Z">\nhola jarvis\n</channel>')
 
 
@@ -19,8 +19,7 @@ LINES = [
     line(type="user", uuid="u2", timestamp="t3", message={"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": "x1", "content": "contenido"}]}),
     line(type="assistant", uuid="a2", timestamp="t4", message={"role": "assistant", "content": [
-        {"type": "tool_use", "id": "x2", "name": "mcp__plugin_telegram_telegram__reply",
-         "input": {"chat_id": "1", "text": "¡Hola!"}}]}),
+        {"type": "text", "text": "¡Hola!"}]}),
     line(type="user", uuid="u3", timestamp="t5", message={"role": "user", "content": "🎙️ [voz-pc id=9] qué tengo hoy"}),
     line(type="user", uuid="u4", timestamp="t6", message={"role": "user", "content": "Haz el briefing"}),
     line(type="user", uuid="u5", timestamp="t7", isMeta=True, message={"role": "user", "content": "meta"}),
@@ -36,7 +35,7 @@ def test_parse(tmp_path):
     p.write_text("\n".join(LINES) + "\n")
     items = transcript.read(p)["items"]
     msgs = [(i["kind"], i["channel"], i["text"]) for i in items if i["kind"] == "message"]
-    assert msgs == [("message", "telegram", "hola jarvis"), ("message", "telegram", "¡Hola!"),
+    assert msgs == [("message", "canal-externo", "hola jarvis"), ("message", "sesión", "¡Hola!"),
                     ("message", "voz", "🎙️ [voz-pc id=9] qué tengo hoy"), ("message", "sistema", "Haz el briefing")]
     # El razonamiento no se expone, solo se marca
     assert not any("SECRETO" in json.dumps(i) for i in items)

@@ -12,7 +12,7 @@ máquina; el modelo de IA solo ve lo que necesita en cada turno.
 - **Un asistente por apartado.** Cada uno solo ve lo suyo y solo puede hacer lo suyo.
 - **Módulos que activas y desactivas:** Agenda, Correo, Educación, Entrenamiento, Salud, Finanzas, Carrera, Objetivos,
   Estilo de vida, Conocimiento (tu vault de Obsidian), Proyectos (GitHub), Ayudante, Vídeos, Ordenadores virtuales,
-  Voz y avisos por Telegram. Lo desactivado desaparece del panel y ningún agente puede usarlo.
+  Voz en el PC. Lo desactivado desaparece del panel y ningún agente puede usarlo.
 - **Finanzas conectadas a tu banco (opcional):** los movimientos llegan solos cada noche, en solo lectura, con
   [Enable Banking](https://enablebanking.com) (gratis para tus propias cuentas; cualquier banco que tenga en tu país).
   Un asistente en Finanzas te guía para configurarlo. Ver [instalación](docs/instalacion.md#conectar-tu-banco-opcional).
@@ -35,7 +35,7 @@ máquina; el modelo de IA solo ve lo que necesita en cada turno.
 
 ## Instalación rápida
 
-Si ya tienes Docker, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 20+ y git:
+Si ya tienes Docker, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 26 (mínimo 22) y git:
 
 ```bash
 git clone https://github.com/badia-41v4r0/personal-os.git && cd personal-os
@@ -55,7 +55,7 @@ Todo está en el panel, ordenado así:
 | **Hoy** | **Inicio** (resumen, check-ins y «Te falta por configurar»), **Bandeja** (lo que espera tu aprobación y los avisos), **Agenda** y **Tareas** |
 | **Tus áreas** | Un apartado por módulo activo (Educación, Entrenamiento, Finanzas…), cada uno con su asistente en el chat flotante de abajo |
 | **Conocimiento** | Tu vault de Obsidian y «Qué sé de ti» |
-| **Ajustes** | Todo lo que se configura o se conecta: cuenta, motor de IA, módulos, conexiones (Google, campus, Telegram, avisos en el móvil), automatizaciones y autonomía. En «Avanzado», agentes, ordenadores virtuales, sistema y auditoría |
+| **Ajustes** | Todo lo que se configura o se conecta: cuenta, motor de IA, módulos, conexiones (Google, campus, avisos en el móvil), automatizaciones y autonomía. En «Avanzado», agentes, ordenadores virtuales, sistema y auditoría |
 
 La campana de arriba lleva a la Bandeja y cuenta lo que espera tu decisión. `Ctrl+K` busca apartados, ajustes y notas.
 Desde la terminal, todo con un comando: `bin/pos` (`bin/pos ayuda`).

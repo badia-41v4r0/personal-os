@@ -3,7 +3,7 @@
 # Jarvis no tiene internet: deja el enlace y este script, en el host, descarga el vídeo con yt-dlp
 # (solo Instagram, TikTok y YouTube Shorts), saca fotogramas en hojas de contacto, transcribe el audio
 # con el Whisper del contenedor y borra el vídeo. Deja en Videos/hechos/<id>/ info.md, transcripcion.md
-# y hoja-N.jpg, y avisa a Jarvis en su sesión para que lo analice y responda al usuario por Telegram.
+# y hoja-N.jpg, y avisa a Jarvis en su sesión para que lo analice y responda al usuario en el panel.
 #   Campos del archivo: url, pregunta (qué quiere saber el usuario; opcional)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,7 +13,7 @@ mkdir -p "$Q/cola" "$Q/hechos" data/videos data/voz/video
 exec 9>/tmp/${POS_INSTANCE:-jarvis}-videos.lock
 flock -n 9 || { echo "Ya hay un vídeo en marcha"; exit 0; }
 
-avisar() { bin/telegram-send.sh "$1" || true; }
+avisar() { bin/avisar.sh "$1" || true; }
 campo() { sed -n "/^---$/,/^---$/s/^$1:[[:space:]]*//p" "$2" | head -1; }
 URL_OK='^https://((www|m|vm|vt)\.)?(instagram\.com/(reels?|p|tv)/|tiktok\.com/|youtube\.com/shorts/|youtu\.be/)[A-Za-z0-9_@./?=&%-]+$'
 

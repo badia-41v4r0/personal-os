@@ -2,7 +2,7 @@
 # Procesa la cola de repos nuevas (Jarvis-Vault/Jarvis/Repos/cola/*.md), una a una.
 # Jarvis no tiene credenciales de GitHub: deja la petición y este script, con el gh del PC, crea la
 # repo SIEMPRE privada en la cuenta del usuario, la clona en repos/, la añade a la configuración (data/config/github.json)
-# (así el programador puede trabajar en ella y sale en el Panel) y avisa por Telegram.
+# (así el programador puede trabajar en ella y sale en el Panel) y avisa en el panel.
 #   Campos del archivo: nombre, descripcion, area (un área del perfil; por defecto personal)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ mkdir -p "$Q/cola" "$Q/hechos"
 exec 9>/tmp/${POS_INSTANCE:-jarvis}-repos.lock
 flock -n 9 || { echo "Ya se está creando una repo"; exit 0; }
 
-avisar() { if [ -n "${REPOS_DIR:-}" ]; then echo "AVISO: $1"; else bin/telegram-send.sh "$1" || true; fi; }
+avisar() { if [ -n "${REPOS_DIR:-}" ]; then echo "AVISO: $1"; else bin/avisar.sh "$1" || true; fi; }
 campo() { sed -n "/^---$/,/^---$/s/^$1:[[:space:]]*//p" "$2" | head -1; }
 cerrar() {  # cerrar <archivo> <resultado>
   { echo; echo "## Resultado ($(date '+%d/%m %H:%M'))"; echo; echo "$2"; } >> "$1"

@@ -28,7 +28,6 @@ def g(settings, monkeypatch, tmp_path):
     monkeypatch.setattr(gym_api, "hoy", lambda: HOY)
     import app.gym_plan as gp
     monkeypatch.setattr(gp, "hoy", lambda: HOY)
-    monkeypatch.setenv("CC_TELEGRAM_INBOX", str(tmp_path / "inbox"))
     gym_api._cache["key"] = None
     return p / "Gym.md"
 

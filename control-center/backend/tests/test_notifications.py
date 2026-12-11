@@ -182,3 +182,23 @@ def test_retencion_conserva_lo_no_leido(client):
 def test_suscripcion_auditada(client, auth):
     sub(client, auth)
     assert any(a["action"] == "push.subscribe" for a in client.get("/api/v1/audit").json())
+
+
+def test_abrir_en_la_app(client, auth, enviados):
+    """Un dispositivo puede pedir que sus avisos abran la app nativa: el push lo lleva y el panel hace de puente."""
+    sid = sub(client, auth).json()["id"]
+    assert client.get("/api/v1/push/config").json()["subscriptions"][0]["abrir_app"] is False
+    r = client.patch(f"/api/v1/push/subscriptions/{sid}", json={"abrir_app": True}, headers=auth)
+    assert r.status_code == 200 and r.json()["abrir_app"] is True
+    client.post("/api/v1/push/test", headers=auth)
+    assert enviados[-1]["data"]["app"] is True
+    assert client.patch("/api/v1/push/subscriptions/999", json={"abrir_app": True}, headers=auth).status_code == 404
+
+
+def test_el_evento_lleva_el_aviso_entero(client, monkeypatch):
+    """Las apps abiertas enseñan el aviso al momento con lo que llega por el WebSocket."""
+    publicados = []
+    monkeypatch.setattr(n.events, "publish", lambda t, p, db=None: publicados.append((t, p)))
+    n.crear("action", "Aprueba esto", "x" * 500, "/bandeja/")
+    t, p = publicados[-1]
+    assert t == "notification.created" and p["url"] == "/bandeja/" and len(p["body"]) == n.PUSH_BODY_MAX

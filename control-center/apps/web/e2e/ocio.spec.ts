@@ -13,7 +13,7 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 
 const ITEM = {

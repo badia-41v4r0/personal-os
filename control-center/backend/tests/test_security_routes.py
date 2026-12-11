@@ -3,7 +3,9 @@ import re
 
 from tests.conftest import ORIGIN
 
-PUBLIC = {("GET", "/api/v1/health"), ("POST", "/api/v1/auth/login")}
+PUBLIC = {("GET", "/api/v1/health"), ("POST", "/api/v1/auth/login"),
+          # apps nativas: se identifican con contraseña o código y reciben un token Bearer (test_dispositivos.py)
+          ("GET", "/api/v1/info"), ("POST", "/api/v1/auth/app/login"), ("POST", "/api/v1/auth/app/canjear"), ("GET", "/api/v1/auth/puente/{codigo}")}
 # No usa cookie: la protege la credencial de la ejecución (test_memory.py)
 RUN_TOKEN = {("POST", "/api/v1/internal/pos/call")}
 UUID = "12345678-1234-1234-1234-1234567890ab"

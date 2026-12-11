@@ -2,7 +2,7 @@
 # Procesa la cola de tareas del ayudante (Jarvis-Vault/Jarvis/Ayudante/cola/*.md), una a una.
 # El ayudante es una instancia de Claude Code aislada: su carpeta (/trabajo), la vault en solo lectura
 # y la web. Sin credenciales, sin Python ni node. El resultado se copia a Ayudante/hechos/<id>/ y
-# el resumen llega por Telegram.
+# el resumen llega como aviso en el panel.
 #   Campos del archivo: titulo, modelo (sonnet|opus; por defecto sonnet), minutos (por defecto 30, mÃ¡x. 90)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ mkdir -p "$A/cola" "$A/en-curso" "$A/hechos" data/ayudante-home  # creada por mÃ
 exec 9>/tmp/${POS_INSTANCE:-jarvis}-ayudante.lock
 flock -n 9 || { echo "Ya hay una tarea en marcha"; exit 0; }
 
-avisar() { bin/telegram-send.sh "$1" || true; }
+avisar() { bin/avisar.sh "$1" || true; }
 campo() { sed -n "/^---$/,/^---$/s/^$1:[[:space:]]*//p" "$2" | head -1; }
 
 while true; do

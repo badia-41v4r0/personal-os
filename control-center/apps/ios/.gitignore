@@ -1,0 +1,12 @@
+# Lo genera XcodeGen (project.yml es la fuente de verdad)
+*.xcodeproj
+PersonalOS/Info.plist
+build/
+DerivedData/
+.build/
+*.ipa
+xcuserdata/
+.swiftpm/
+PersonalOSMac/Info.plist
+build-mac/
+*.zip

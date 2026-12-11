@@ -1,13 +1,13 @@
 # Gym 2.0 — entrenador, planificador y analista
 
 Hevy registra, Jarvis entrena, el panel enseña. Flujo: el motor prepara la sesión → el usuario la acepta (o la modifica) en
-**Gym → Training** → entrena con Hevy como siempre → el entreno llega a `Areas/Gym.md` (Jarvis por Telegram o el
+**Gym → Training** → entrena con Hevy como siempre → el entreno llega a `Areas/Gym.md` (Jarvis o el
 importador del CSV) → el panel lo asocia con lo planificado, compara, actualiza estadísticas y propone el siguiente.
 
 ## Arquitectura
 
 ```
-Hevy ──CSV──▶ hevy_import.py ──┐            (Telegram: Jarvis escribe las series)
+Hevy ──CSV──▶ hevy_import.py ──┐            (Jarvis escribe las series)
                                ▼
                  Jarvis-Vault/Jarvis/Areas/Gym.md   ← fuente de verdad de los ENTRENOS (no se duplica)
                                │
@@ -111,8 +111,7 @@ Hevy ──CSV──▶ hevy_import.py ──┐            (Telegram: Jarvis es
 
 ## Hevy
 
-- Sin API (no hay Pro). Fuente real: el **CSV de exportación**. Se sube en History → Importar de Hevy o se manda a
-  Jarvis por Telegram (el panel lista los CSV de Hevy de la bandeja del plugin y los importa con un clic).
+- Sin API (no hay Pro). Fuente real: el **CSV de exportación**. Se sube en History → Importar de Hevy.
 - Vista previa → aplicar. Solo se añaden a `Gym.md` los días que aún no están (idempotente por fecha, como siempre);
   dos entrenos el mismo día no se fusionan solos. Escritura atómica. Errores por fila (fecha, peso, reps ilegibles)
   y avisos (tipo de serie desconocido, filas sin datos) quedan registrados en `gym_imports`.
@@ -131,13 +130,13 @@ Escritura: `POST recommendations/{id}/accept|reject` (`siguiente`, `reprog-<fech
 `POST plans`, `PATCH plans/{id}`, `POST plans/{id}/link`, `PUT exercises/{id}/settings`, `POST|DELETE exercises/aliases`,
 `POST|DELETE recovery`, `POST routines`, `PATCH routines/{id}`, `POST routines/{id}/duplicate`,
 `POST routines/{id}/restore/{v}`, `POST coach/decisions`, `POST coach/decisions/{id}/accept|reject`, `POST coach/chat`,
-`POST reports/generate`, `POST reports/{id}/send` (Telegram, por el Host Agent), `POST import/hevy`,
+`POST reports/generate`, `POST reports/{id}/send` (aviso a la Bandeja y push), `POST import/hevy`,
 `POST import/{id}/apply`.
 
 ## Informes
 
 Semanal y mensual con los mismos cálculos. Se generan al abrir la lista para cada periodo cerrado (8 semanas y 3 meses
-atrás), uno por periodo (restricción única), y se pueden regenerar. El envío a Telegram es manual desde el panel
+atrás), uno por periodo (restricción única), y se pueden regenerar. El envío a la Bandeja es manual desde el panel
 (el resumen corto de `texto_informe`); no hay envío automático para no duplicar la revisión semanal del domingo.
 
 ## Jarvis (CLI)
@@ -159,7 +158,7 @@ eso está el Coach.
 
 ## Limitaciones
 
-- Duración y descansos: solo con entrenos importados del CSV (lo que llega por Telegram no la trae).
+- Duración y descansos: solo con entrenos importados del CSV (lo que escribe Jarvis a mano no la trae).
 - La asociación automática plan↔entreno exige misma fecha y nombre (por diseño).
 - Las correlaciones de sensaciones necesitan ≥6 días con sensaciones y entreno.
 - Con pocas semanas de historial casi todo es «progresa» o «pocos datos»: las confianzas lo reflejan.

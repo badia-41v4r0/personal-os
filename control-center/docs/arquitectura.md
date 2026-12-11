@@ -21,7 +21,6 @@ flowchart LR
   HA --> SES[Contenedores de sesión<br/>claude -p --resume]
   HA --> VC[Ordenadores virtuales<br/>jarvis-vc-*]
   SES -- MCP por socket del turno --> HA
-  TG[Telegram] <--> TMUX
 ```
 
 ## Componentes
@@ -37,8 +36,8 @@ Se descartó meter el panel en Docker: el backend necesitaría montar la vault, 
 
 ## Flujos
 
-- **Leer el chat principal:** el backend sigue el JSONL más reciente por offset de bytes y lo normaliza (`adapters/transcript.py`): canal (telegram, voz, video, web, sistema), llamadas a herramientas y resultados. El razonamiento interno no se expone.
-- **Escribir en la principal (M3, hecho):** `POST /sessions/main/messages` → ejecución (AgentRun) en la cola del backend (una, FIFO) → Host Agent: limpia el texto (una línea, sin caracteres de control), **pone él el prefijo** `💻 [panel id=RUN]` (o `… tg]` si también va por Telegram) y teclea con el cerrojo común `$XDG_RUNTIME_DIR/jarvis-prompt.lock`, que también usan `bin/jarvis-prompt.sh` y `jarvis-voz` → el backend sigue el JSONL hasta el `turn_duration` de ese turno → siguiente. Interrumpir = Escape + cancelar las pendientes. Si el backend se reinicia con algo pendiente, se marca como error y no se reenvía (para no duplicar).
+- **Leer el chat principal:** el backend sigue el JSONL más reciente por offset de bytes y lo normaliza (`adapters/transcript.py`): canal (voz, video, web, sistema), llamadas a herramientas y resultados. El razonamiento interno no se expone.
+- **Escribir en la principal (M3, hecho):** `POST /sessions/main/messages` → ejecución (AgentRun) en la cola del backend (una, FIFO) → Host Agent: limpia el texto (una línea, sin caracteres de control), **pone él el prefijo** `💻 [panel id=RUN]` y teclea con el cerrojo común `$XDG_RUNTIME_DIR/jarvis-prompt.lock`, que también usan `bin/jarvis-prompt.sh` y `jarvis-voz` → el backend sigue el JSONL hasta el `turn_duration` de ese turno → siguiente. Interrumpir = Escape + cancelar las pendientes. Si el backend se reinicia con algo pendiente, se marca como error y no se reenvía (para no duplicar).
 - **Sesiones independientes (M3):** cada una con su contenedor efímero (perfil `sesion`, igual que `ayudante`), su `HOME` en `data/sesiones/<id>`, sin vault salvo que se conceda, y `claude -p --output-format stream-json --resume`. El backend reenvía los eventos por WebSocket.
 - **Eventos:** tabla `events` con id secuencial; WebSocket `/api/v1/ws?after=N` reenvía lo pendiente y luego en vivo; `GET /api/v1/events?after=N` como alternativa.
 

@@ -2,12 +2,11 @@
 
 No modifica nada del runtime: la sesión de tmux sigue escribiendo su JSONL como siempre y aquí se
 normaliza a mensajes con canal de origen:
-  - telegram: entradas de usuario con <channel source="plugin:telegram:telegram" ...>
+  - canal externo: entradas de usuario con <channel source="..." ...> (el canal es el valor de source)
   - voz:      entradas que empiezan por "🎙️ [voz-pc"
   - video:    "📹 [video"
   - web:      "💻 [panel id=..." (las que mande el panel por el adaptador tmux, M3)
   - sistema:  órdenes programadas (briefing, cierre, recordatorios) y avisos internos
-Las respuestas de Jarvis por Telegram son llamadas a la herramienta reply del plugin.
 No se muestra el razonamiento interno (bloques thinking): solo se indica que existió.
 """
 import json
@@ -17,8 +16,7 @@ from pathlib import Path
 
 CHANNEL_RE = re.compile(r'<channel source="([^"]+)"([^>]*)>(.*?)</channel>', re.S)
 ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
-PANEL_RE = re.compile(r"^💻 \[panel id=([a-f0-9-]{36})( tg)?\] ?(.*)$", re.S)
-REPLY_TOOL = "mcp__plugin_telegram_telegram__reply"
+PANEL_RE = re.compile(r"^💻 \[panel id=([a-f0-9-]{36})(?: tg)?\] ?(.*)$", re.S)
 MAX_TEXT = 8000
 
 
@@ -57,7 +55,7 @@ def _channel_of_user_text(text: str) -> tuple[str, str, dict]:
     m = CHANNEL_RE.search(text)
     if m:
         src, attrs, body = m.group(1), dict(ATTR_RE.findall(m.group(2))), m.group(3).strip()
-        return ("telegram" if "telegram" in src else src), body, attrs
+        return src, body, attrs
     t = text.lstrip()
     if t.startswith("🎙️ [voz-pc"):
         return "voz", text, {}
@@ -65,7 +63,7 @@ def _channel_of_user_text(text: str) -> tuple[str, str, dict]:
         return "video", text, {}
     m = PANEL_RE.match(t)
     if m:
-        return "web", m.group(3), {"run_id": m.group(1), "telegram": "1" if m.group(2) else ""}
+        return "web", m.group(2), {"run_id": m.group(1)}
     return "sistema", text, {}
 
 
@@ -98,7 +96,7 @@ def parse_line(line: str) -> list[Item]:
                 continue
             ch, body, attrs = _channel_of_user_text(c.get("text", ""))
             items.append(Item(cid, ts, "message", "user" if ch != "sistema" else "system", ch, _clip(body),
-                              meta={k: attrs[k] for k in ("message_id", "user", "ts", "run_id", "telegram")
+                              meta={k: attrs[k] for k in ("message_id", "user", "ts", "run_id")
                                     if attrs.get(k)}))
         elif t == "user" and ct == "tool_result":
             raw = c.get("content")
@@ -112,13 +110,9 @@ def parse_line(line: str) -> list[Item]:
             items.append(Item(cid, ts, "thinking", "assistant"))
         elif t == "assistant" and ct == "tool_use":
             name, inp = c.get("name", ""), c.get("input") or {}
-            if name == REPLY_TOOL:
-                items.append(Item(cid, ts, "message", "assistant", "telegram", _clip(str(inp.get("text", ""))),
-                                  tool=name, meta={"tool_use_id": c.get("id")}))
-            else:
-                items.append(Item(cid, ts, "tool_call", "assistant", tool=name,
-                                  tool_input={k: (str(v)[:500]) for k, v in inp.items()},
-                                  meta={"tool_use_id": c.get("id")}))
+            items.append(Item(cid, ts, "tool_call", "assistant", tool=name,
+                              tool_input={k: (str(v)[:500]) for k, v in inp.items()},
+                              meta={"tool_use_id": c.get("id")}))
     return items
 
 

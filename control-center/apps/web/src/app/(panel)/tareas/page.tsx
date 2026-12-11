@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { cn } from "cn";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { TaskCheck } from "@/components/cc/task-check";
 import { ErrorState, Loading } from "@/components/cc/states";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +111,7 @@ function TasksTab() {
           <CardTitle>Pendientes ({pend.length})</CardTitle>
           <div className="flex flex-wrap gap-1">
             {[["", "Todas"], ...Object.entries(t.data.areas)].map(([k, v]) => (
-              <button key={k} onClick={() => setArea(k)} className={cn("rounded-full px-3 py-1.5 text-xs ring-1 ring-border lg:px-2.5 lg:py-0.5", area === k && "bg-primary/15 text-primary ring-primary/30")}>{v}</button>
+              <button key={k} onClick={() => setArea(k)} className={cn("inline-flex min-h-11 items-center rounded-full px-3.5 text-xs ring-1 ring-border lg:min-h-0 lg:px-2.5 lg:py-0.5", area === k && "bg-primary/15 text-primary ring-primary/30")}>{v}</button>
             ))}
           </div>
         </CardHeader>
@@ -136,7 +136,7 @@ function TasksTab() {
 export default function TareasPage() {
   return (
     <>
-      <PageHeader title="Tareas" description="Lo que tienes pendiente. Lo que espera tu aprobación está en la Bandeja." />
+      <AreaHeader href="/tareas/" title="Tareas" summary="Lo que tienes pendiente. Lo que espera tu aprobación está en la Bandeja." />
       <TasksTab />
     </>
   );

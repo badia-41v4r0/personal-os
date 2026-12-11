@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import events, gym
-from .adapters import hostagent
+from .core import notifications
 from .config import ROOT, get_settings
 from .db import get_db, session_scope, utcnow
 from .gym import (ajustes as ajustes_ej, contexto, correcciones, duraciones as duraciones_ses, hoy, log_d, path, plan_d,
@@ -975,11 +975,12 @@ async def send_report(rid: int, p: Principal = Depends(require_admin)):
         if not r:
             raise HTTPException(404, "Informe no encontrado")
         texto = r.data.get("texto") or gc.texto_informe(r.data)
-    await hostagent.call("/v1/notify/telegram", method="POST", json={"text": texto[:3500]}, timeout=30)
+    titulo, _, cuerpo = texto[:3500].partition("\n")
+    await notifications.enviar("info", titulo, cuerpo, url="/entrenamiento/?tab=coach", source="gym")
     with session_scope() as db:
         r = db.get(GymReport, rid)
         r.sent_at = utcnow()
-        events.audit(db, p.name, "gym.report.send", target=str(rid), canal="telegram")
+        events.audit(db, p.name, "gym.report.send", target=str(rid), canal="panel")
     return {"ok": True}
 
 
@@ -990,43 +991,9 @@ def _hevy():
     return hevy_import
 
 
-def inbox_telegram() -> Path:
-    import os
-    return Path(os.environ.get("CC_TELEGRAM_INBOX", str(ROOT / "data/home/.claude/channels/telegram/inbox")))
-
-
-def _es_hevy(p: Path) -> bool:
-    try:
-        with p.open(encoding="utf-8-sig") as f:
-            cab = f.readline()
-        return all(c in cab for c in ("start_time", "exercise_title", "weight_kg"))
-    except OSError:
-        return False
-
-
-def csv_telegram(db: Session) -> list[dict]:
-    d = inbox_telegram()
-    if not d.is_dir():
-        return []
-    aplicados = {i.sha256 for i in db.scalars(select(GymImport).where(GymImport.status == "applied"))}
-    out = []
-    for f in sorted(d.glob("*.csv"), key=lambda x: x.stat().st_mtime, reverse=True)[:20]:
-        if f.is_symlink() or f.stat().st_size > MAX_CSV or not _es_hevy(f):
-            continue
-        sha = hashlib.sha256(f.read_bytes()).hexdigest()
-        out.append({"archivo": f.name, "tamano": f.stat().st_size, "fecha": datetime.fromtimestamp(f.stat().st_mtime).isoformat(timespec="minutes"),
-                    "sha256": sha, "importado": sha in aplicados})
-    return out
-
-
-def csv_telegram_pendientes(db: Session) -> int:
-    return sum(1 for x in csv_telegram(db) if not x["importado"])
-
-
 class ImportIn(BaseModel):
     texto: str | None = Field(None, max_length=MAX_CSV)
     archivo: str = Field("", max_length=255)
-    telegram: str | None = Field(None, max_length=255, pattern=r"^[\w.\-]+\.csv$")
     desde: str | None = None
 
 
@@ -1065,13 +1032,6 @@ def import_d(i: GymImport) -> dict:
 
 @router.post("/import/hevy")
 def import_hevy(body: ImportIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
-    if body.telegram:
-        f = inbox_telegram() / body.telegram
-        if not f.is_file() or f.is_symlink() or f.resolve().parent != inbox_telegram().resolve() or not _es_hevy(f):
-            raise HTTPException(404, "Ese CSV de Hevy no está en la bandeja de Telegram")
-        if f.stat().st_size > MAX_CSV:
-            raise HTTPException(413, "Archivo demasiado grande")
-        return _preview(db, f.read_text(encoding="utf-8-sig"), body.telegram, body.desde, p.name, "telegram")
     if not body.texto:
         raise HTTPException(422, "Falta el CSV")
     return _preview(db, body.texto, body.archivo, body.desde, p.name, "hevy_csv")
@@ -1080,7 +1040,6 @@ def import_hevy(body: ImportIn, p: Principal = Depends(require_admin), db: Sessi
 @router.get("/imports")
 def imports(db: Session = Depends(get_db, scope="function")):
     return {"importaciones": [import_d(i) for i in db.scalars(select(GymImport).order_by(GymImport.id.desc()).limit(30))],
-            "telegram": csv_telegram(db), "bandeja": str(inbox_telegram().relative_to(ROOT)) if inbox_telegram().is_relative_to(ROOT) else "",
             "trazas": db.query(GymHevyWorkout).count()}
 
 

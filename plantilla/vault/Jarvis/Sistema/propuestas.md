@@ -12,7 +12,7 @@ Cuando el usuario te pida algo que no sabes hacer bien, o una tarea que se va a 
 2. Crea la carpeta `/vault/Jarvis/Propuestas/<nombre>/` (nombre en minúsculas con guiones, máx. 40 caracteres):
    - Skill: `SKILL.md` y, si hace falta, otros `.md` de referencia (como mucho 10, de 50 KB cada uno).
    - Subagente: solo `AGENTE.md`.
-3. **Cuando esté terminado**, crea el archivo vacío `/vault/Jarvis/Propuestas/<nombre>.listo` (fuera de la carpeta). El host la valida y avisa a el usuario por Telegram. Si no pasa la validación, aparece `RECHAZO.md` con los motivos: corrígelo y vuelve a crear `<nombre>.listo`.
+3. **Cuando esté terminado**, crea el archivo vacío `/vault/Jarvis/Propuestas/<nombre>.listo` (fuera de la carpeta). El host la valida y avisa a el usuario en el panel. Si no pasa la validación, aparece `RECHAZO.md` con los motivos: corrígelo y vuelve a crear `<nombre>.listo`.
 4. Cuando el usuario la instale, la tendrás disponible sin reiniciar.
 
 ## Formato

@@ -55,6 +55,8 @@ class Settings:
     # En producción (detrás de Tailscale Serve con HTTPS) la cookie es Secure. Solo se desactiva en desarrollo local.
     cookie_secure: bool = field(default_factory=lambda: _env("CC_COOKIE_SECURE", "1") == "1")
     session_hours: int = field(default_factory=lambda: int(_env("CC_SESSION_HOURS", "168")))
+    # Sesiones de las apps nativas: caducan si el dispositivo no se usa en estos días (cada uso las alarga)
+    app_session_days: int = field(default_factory=lambda: int(_env("CC_APP_SESSION_DAYS", "90")))
     # Supervisor de cambios y Constructor (control-center/cambios/): estado que dejan sus procesos, fuera del panel
     cambios_dir: Path = field(default_factory=lambda: Path(_env("CC_CAMBIOS_DIR", str(ROOT / "data/cambios"))))
     constructor_dir: Path = field(default_factory=lambda: Path(_env("CC_CONSTRUCTOR_DIR", str(ROOT / "data/constructor"))))

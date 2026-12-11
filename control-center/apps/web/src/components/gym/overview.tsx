@@ -29,7 +29,6 @@ type Overview = {
   rutina: { id: string; nombre: string; version: number } | null;
   planificada: Plan | null;
   decisiones_pendientes: number;
-  importaciones_pendientes: number;
 };
 type Recs = { siguiente: Propuesta | null; planificada: Plan | null };
 
@@ -78,10 +77,9 @@ export function OverviewTab() {
 
   return (
     <div className="space-y-4">
-      {(o.decisiones_pendientes > 0 || o.importaciones_pendientes > 0) && (
+      {o.decisiones_pendientes > 0 && (
         <div className="flex flex-wrap gap-2 text-sm">
           {o.decisiones_pendientes > 0 && <Link href="/entrenamiento/?tab=coach" className="flex items-center gap-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-primary hover:bg-primary/10"><Inbox className="size-4" /> {o.decisiones_pendientes} propuesta{o.decisiones_pendientes > 1 ? "s" : ""} del Coach por revisar</Link>}
-          {o.importaciones_pendientes > 0 && <Link href="/entrenamiento/?tab=history&importar=1" className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 hover:bg-muted"><Inbox className="size-4" /> {o.importaciones_pendientes} CSV de Hevy en Telegram sin importar</Link>}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

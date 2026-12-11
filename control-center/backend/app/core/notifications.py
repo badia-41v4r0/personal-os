@@ -4,8 +4,8 @@ Todo aviso se guarda primero en la bandeja; el push es solo una forma de entrega
 móvil no lo recibe. El backend sale por HTTPS al servicio de push del navegador (Apple en el iPhone) y el contenido
 va cifrado de extremo a extremo (RFC 8291): el panel sigue siendo privado y no se abre ningún puerto.
 
-Los scripts del PC dejan avisos en data/control-center/avisos/ (bin/telegram-send.sh): sin credenciales del panel y
-sin que el backend vea el token de Telegram. Ningún contenedor monta esa carpeta.
+Los scripts del PC dejan avisos en data/control-center/avisos/ (bin/avisar.sh), sin credenciales del panel. Ningún
+contenedor monta esa carpeta. Las apps abiertas reciben cada aviso al momento por el WebSocket (`notification.created`).
 """
 import asyncio
 import base64
@@ -104,7 +104,8 @@ def crear(level: str, title: str, body: str = "", url: str = DEFAULT_URL, source
         db.add(n)
         db.flush()
         out = {"id": n.id, "level": level, "title": title, "body": n.body, "url": n.url}
-        events.publish("notification.created", {"id": n.id, "level": level, "title": title}, db=db)
+        # Las apps lo enseñan como aviso del sistema mientras están abiertas: va con todo lo que necesitan
+        events.publish("notification.created", {"id": n.id, "level": level, "title": title, "body": n.body[:PUSH_BODY_MAX], "url": n.url}, db=db)
     return out
 
 
@@ -112,15 +113,15 @@ def _entregar(n: dict) -> int:
     """Envía a todos los dispositivos. Bloqueante: se llama en un hilo."""
     from pywebpush import WebPushException, webpush
     with session_scope() as db:
-        subs = [(s.id, s.endpoint, s.p256dh, s.auth) for s in db.scalars(select(PushSubscription))]
+        subs = [(s.id, s.endpoint, s.p256dh, s.auth, s.abrir_app) for s in db.scalars(select(PushSubscription))]
     if not subs:
         return 0
     body = n["body"] if len(n["body"]) <= PUSH_BODY_MAX else n["body"][:PUSH_BODY_MAX - 1] + "…"
-    data = json.dumps({"id": n["id"], "title": n["title"], "body": body, "url": n["url"]}, ensure_ascii=False)
     urgency = "high" if n["level"] in ("critical", "action") else "normal"
     vapid, sub = _vapid(), _claim_sub()
     ok = 0
-    for sid, endpoint, p256dh, auth in subs:
+    for sid, endpoint, p256dh, auth, app in subs:
+        data = json.dumps({"id": n["id"], "title": n["title"], "body": body, "url": n["url"], "app": app}, ensure_ascii=False)
         info = {"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}}
         error, gone = "", False
         try:
@@ -229,7 +230,8 @@ def _ser(n: Notification) -> dict:
 def _ser_sub(s: PushSubscription) -> dict:
     return {"id": s.id, "label": s.label, "host": urlsplit(s.endpoint).hostname or "",
             "created_at": s.created_at.isoformat() + "Z",
-            "last_ok_at": s.last_ok_at.isoformat() + "Z" if s.last_ok_at else None, "last_error": s.last_error}
+            "last_ok_at": s.last_ok_at.isoformat() + "Z" if s.last_ok_at else None, "last_error": s.last_error,
+            "abrir_app": s.abrir_app}
 
 
 @router.get("/notifications")
@@ -305,6 +307,21 @@ def suscribir(body: SubscriptionIn, p: Principal = Depends(require_admin), db: S
     db.flush()
     if nueva:
         events.audit(db, p.name, "push.subscribe", s.label or urlsplit(body.endpoint).hostname or "")
+    return _ser_sub(s)
+
+
+class SubCambioIn(BaseModel):
+    abrir_app: bool
+
+
+@router.patch("/push/subscriptions/{sid}")
+def cambiar(sid: int, body: SubCambioIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
+    """Que los avisos de este dispositivo abran la app nativa en vez del panel."""
+    s = db.get(PushSubscription, sid)
+    if s is None:
+        raise HTTPException(404, "Dispositivo no encontrado")
+    s.abrir_app = body.abrir_app
+    events.audit(db, p.name, "push.abrir_app", s.label, abrir_app=body.abrir_app)
     return _ser_sub(s)
 
 

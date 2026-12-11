@@ -12,7 +12,7 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 const shot = async (page: Page, name: string, info: { project: { name: string } }) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/edu-${name}-${info.project.name}.png`, fullPage: true }); };
 const sinDesborde = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -20,6 +20,7 @@ const sinDesborde = async (page: Page) => expect(await page.evaluate(() => docum
 test.describe.configure({ mode: "serial" });
 
 test("educación: las pestañas cargan con datos reales y sin errores", async ({ page }, info) => {
+  test.skip(process.env.CC_E2E_EDU !== "1", "necesita el módulo Educación activo con datos de prueba (CC_E2E_EDU=1)");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", (r) => { if (r.url().includes("/api/v1/education") && r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });

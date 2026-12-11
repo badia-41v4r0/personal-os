@@ -4,6 +4,8 @@
 - Cookie de sesión opaca (HttpOnly, Secure, SameSite=Strict); en la base solo su SHA-256.
 - CSRF: token por sesión que el frontend manda en la cabecera X-CSRF-Token en toda petición con efecto,
   además de comprobar Origin. El WebSocket también comprueba Origin.
+- Apps nativas (desde el 10/12/2026): token en `Authorization: Bearer …`, sin cookie. No llevan CSRF ni Origin porque
+  un navegador nunca añade esa cabecera por su cuenta. Un token de app no vale como cookie, ni al revés.
 """
 import hashlib
 import hmac
@@ -22,6 +24,7 @@ from .db import session_scope, utcnow
 from .models import AuthSession, User
 
 COOKIE = "cc_session"
+NAVEGADOR, APP = "navegador", "app"
 CSRF_HEADER = "x-csrf-token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _ph = PasswordHasher()
@@ -77,27 +80,49 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
     return user
 
 
-def create_session(db: Session, user: User, ua: str, ip: str) -> tuple[str, AuthSession]:
+def _caduca(kind: str):
+    s = get_settings()
+    return utcnow() + (timedelta(days=s.app_session_days) if kind == APP else timedelta(hours=s.session_hours))
+
+
+def create_session(db: Session, user: User, ua: str, ip: str, kind: str = NAVEGADOR, device_name: str = "",
+                   platform: str = "") -> tuple[str, AuthSession]:
     token = secrets.token_urlsafe(32)
     sess = AuthSession(user_id=user.id, token_hash=_sha(token), csrf_token=secrets.token_urlsafe(32),
-                       expires_at=utcnow() + timedelta(hours=get_settings().session_hours),
-                       user_agent=ua[:255], ip=ip[:64])
+                       expires_at=_caduca(kind), user_agent=ua[:255], ip=ip[:64], kind=kind,
+                       device_name=device_name[:80], platform=platform[:16])
     db.add(sess)
     db.flush()
     return token, sess
 
 
-def lookup_session(db: Session, token: str | None) -> AuthSession | None:
+def lookup_session(db: Session, token: str | None, kind: str = NAVEGADOR) -> AuthSession | None:
     if not token:
         return None
     sess = db.scalar(select(AuthSession).where(AuthSession.token_hash == _sha(token)))
-    if sess is None or sess.expires_at <= utcnow():
+    if sess is None or sess.expires_at <= utcnow() or (sess.kind or NAVEGADOR) != kind:
         return None
     # last_seen solo cada 5 min: evita una escritura (y un cerrojo de SQLite) en cada petición
     if utcnow() - sess.last_seen > timedelta(minutes=5):
         sess.last_seen = utcnow()
+        if kind == APP:  # la de una app caduca por desuso: cada uso la alarga
+            sess.expires_at = _caduca(APP)
         db.commit()
     return sess
+
+
+def bearer_token(headers) -> str | None:
+    """El token de una app, si la petición lo trae (`Authorization: Bearer …`)."""
+    h = headers.get("authorization", "")
+    if h[:7].lower() != "bearer ":
+        return None
+    return h[7:].strip() or None
+
+
+def credencial(headers, cookies) -> tuple[str | None, str]:
+    """(token, tipo) de una petición: el Bearer de una app manda sobre la cookie del navegador."""
+    tok = bearer_token(headers)
+    return (tok, APP) if tok is not None else (cookies.get(COOKIE), NAVEGADOR)
 
 
 def origin_ok(origin: str | None) -> bool:
@@ -165,10 +190,14 @@ def adoptar_sesion_vista_previa(db: Session, headers, token: str | None) -> Auth
 def current_principal(request: Request) -> Principal:
     """Conexión breve: se comprueba la sesión y se suelta antes de que el endpoint haga su trabajo."""
     with session_scope() as db:
-        sess = lookup_session(db, request.cookies.get(COOKIE)) or adoptar_sesion_vista_previa(db, request.headers, request.cookies.get(COOKIE))
+        token, kind = credencial(request.headers, request.cookies)
+        if kind == APP:
+            sess = lookup_session(db, token, APP)
+        else:
+            sess = lookup_session(db, token) or adoptar_sesion_vista_previa(db, request.headers, token)
         if sess is None:
             raise HTTPException(401, "No autenticado")
-        if request.method not in SAFE_METHODS:
+        if kind == NAVEGADOR and request.method not in SAFE_METHODS:
             if not origin_ok(request.headers.get("origin")):
                 raise HTTPException(403, "Origen no permitido")
             sent = request.headers.get(CSRF_HEADER, "")
@@ -189,25 +218,29 @@ def require_admin(p: Principal = Depends(current_principal)) -> Principal:
 WS_RECHECK_SECONDS = 30
 
 
-def actor_name(token: str | None) -> str:
+def actor_name(token: str | None, kind: str = NAVEGADOR) -> str:
     """Nombre del usuario de una petición, para la auditoría del Host Agent."""
     with session_scope() as db:
-        sess = lookup_session(db, token)
+        sess = lookup_session(db, token, kind)
         user = db.get(User, sess.user_id) if sess else None
         return user.username if user else "anónimo"
 
 
-def session_alive(token: str | None) -> bool:
+def session_alive(token: str | None, kind: str = NAVEGADOR) -> bool:
     """Para conexiones largas: la sesión pudo cerrarse o caducar después de abrirlas."""
     with session_scope() as db:
-        return lookup_session(db, token) is not None
+        return lookup_session(db, token, kind) is not None
 
 
 def websocket_principal(ws: WebSocket, db: Session) -> Principal | None:
-    """Para WebSocket: exige Origin permitido y cookie de sesión válida."""
+    """Para WebSocket: un navegador necesita Origin permitido y cookie de sesión válida; una app, su token Bearer."""
+    token, kind = credencial(ws.headers, ws.cookies)
+    if kind == APP:
+        sess = lookup_session(db, token, APP)
+        return Principal(db.get(User, sess.user_id), sess) if sess else None
     if not origin_ok(ws.headers.get("origin")):
         return None
-    sess = lookup_session(db, ws.cookies.get(COOKIE)) or adoptar_sesion_vista_previa(db, ws.headers, ws.cookies.get(COOKIE))
+    sess = lookup_session(db, token) or adoptar_sesion_vista_previa(db, ws.headers, token)
     if sess is None:
         return None
     return Principal(db.get(User, sess.user_id), sess)

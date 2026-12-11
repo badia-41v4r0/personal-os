@@ -17,9 +17,8 @@ services:
       DISABLE_AUTOUPDATER: "1"
       GCAL_DIR: /run/jarvis-secrets
       CLAUDE_CODE_OAUTH_TOKEN: ""
-      TELEGRAM_BOT_TOKEN: ""
     volumes:
-      # Estado de Claude Code (login, plugins, emparejamiento de Telegram, historial)
+      # Estado de Claude Code (login, plugins, historial)
       - ./data/home:/home/node
       # Instrucciones y permisos del agente (solo lectura: Jarvis no puede cambiar sus propias reglas)
       - ./agent:/workspace:ro
@@ -48,7 +47,7 @@ services:
     mem_limit: 2g
     cpus: 2
     pids_limit: 512
-    # Sin puertos publicados: Telegram funciona con conexiones salientes.
+    # Sin puertos publicados: el agente solo usa conexiones salientes.
     # Red por defecto de Docker: Cloudflare WARP bloquea las redes nuevas que crea compose.
     network_mode: bridge
 

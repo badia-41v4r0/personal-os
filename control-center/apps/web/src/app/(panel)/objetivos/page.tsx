@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Target } from "lucide-react";
 import { useAct, Field, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader, Seccion } from "@/components/cc/pagina";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,16 +57,16 @@ export default function ObjetivosPage() {
   const cerrados = goals.data?.filter((g) => g.estado !== "active") ?? [];
   return (
     <>
-      <PageHeader title="Objetivos" description="Lo que persigues y los hábitos que te acercan. El progreso sale de hitos reales." />
+      <AreaHeader href="/objetivos/" title="Objetivos" summary="Lo que persigues y los hábitos que te acercan. El progreso sale de hitos reales." cifra={goals.data ? { valor: String(activos.length), etiqueta: activos.length === 1 ? "activo" : "activos" } : null} />
       {goals.error && <ErrorState message={goals.error} />}
       {a.ErrorBox}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <Seccion titulo="En marcha" className="space-y-3 lg:col-span-2">
           {goals.loading && <Loading rows={4} />}
           {goals.data && activos.length === 0 && <Card><CardContent><Empty message="Aún no tienes objetivos activos." /></CardContent></Card>}
           {activos.map((g) => <GoalCard key={g.id} g={g} reload={goals.reload} />)}
           {cerrados.length > 0 && <p className="text-xs text-muted-foreground">Cerrados: {cerrados.map((g) => `${g.titulo} (${g.estado === "done" ? "conseguido" : "abandonado"})`).join(" · ")}</p>}
-        </div>
+        </Seccion>
         <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><Target className="size-4 text-primary" />Nuevo objetivo</CardTitle></CardHeader>

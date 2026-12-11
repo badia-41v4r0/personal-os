@@ -15,5 +15,5 @@ Bloque en la portada (`components/cc/checkin-card.tsx`) con una pestaña por fra
 
 ## Avisos e insights
 - **22:30:** si falta el check-in de la noche, un aviso (`action`, con push) una sola vez al día, desde `runs.maintenance` → `reminders.run_night`. De la mañana no hay push: se ve al abrir Inicio.
-- `bin/noche.sh` (Telegram) ya no avisa en modo `runs`, para no duplicar.
+- `bin/noche.sh` ya no avisa en modo `runs`, para no duplicar.
 - Insights por reglas: 3 mañanas seguidas con menos de 6 h de sueño, y «ayer sin check-in» (solo si ya hay historial).

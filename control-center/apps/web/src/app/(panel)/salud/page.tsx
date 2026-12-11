@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAct, TextField } from "@/components/cc/form";
 import { Lines } from "@/components/cc/charts";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader, Seccion } from "@/components/cc/pagina";
 import { Empty, ErrorState } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,11 +20,11 @@ export default function SaludPage() {
   const series = Object.entries(h.data?.series ?? {});
   return (
     <>
-      <PageHeader title="Salud" description="Peso, medidas, sueño o lo que quieras seguir. Cada medida queda con su fecha." />
+      <AreaHeader href="/salud/" title="Salud" summary="Peso, medidas, sueño o lo que quieras seguir. Cada medida queda con su fecha." cifra={h.data ? { valor: String(series.length), etiqueta: series.length === 1 ? "medida" : "medidas" } : null} />
       {h.error && <ErrorState message={h.error} />}
       {a.ErrorBox}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <Seccion titulo="Evolución" className="space-y-3 lg:col-span-2">
           {h.data && series.length === 0 && <Card><CardContent><Empty message="Aún no has registrado ninguna medida." /></CardContent></Card>}
           {series.map(([m, d]) => (
             <Card key={m}>
@@ -32,7 +32,7 @@ export default function SaludPage() {
               <CardContent><Lines data={d} x="dia" series={[{ key: "valor", name: m }]} label={`Evolución de ${m}`} /></CardContent>
             </Card>
           ))}
-        </div>
+        </Seccion>
         <Card className="self-start">
           <CardHeader><CardTitle>Registrar</CardTitle></CardHeader>
           <CardContent>

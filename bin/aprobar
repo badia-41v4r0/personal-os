@@ -7,7 +7,7 @@ Propuestas/<nombre>.listo al terminar. Jarvis no puede instalarlos: agent/.claud
   bin/aprobar                    lista las propuestas pendientes
   bin/aprobar <nombre>           enseña la propuesta, la valida y pide confirmación para instalarla
   bin/aprobar --rechazar <nombre> [motivo]
-  bin/aprobar --revisar          (lo lanza jarvis-propuestas.path) valida las nuevas y avisa por Telegram
+  bin/aprobar --revisar          (lo lanza jarvis-propuestas.path) valida las nuevas y avisa en el panel
   bin/aprobar --json             (Control Center) pendientes con validación, contenido y huella, en JSON
   bin/aprobar --si <nombre> --hash <huella>
                                  (Control Center) instala sin preguntar solo si la copia fija tiene la huella que
@@ -45,7 +45,7 @@ MAX_ARCHIVOS, MAX_BYTES = 10, 50_000
 
 
 def avisar(texto):
-    subprocess.run([ROOT / "bin/telegram-send.sh", texto], check=False)
+    subprocess.run([ROOT / "bin/avisar.sh", texto], check=False)
 
 
 def frontmatter(texto):

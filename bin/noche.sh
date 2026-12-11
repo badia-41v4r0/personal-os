@@ -8,4 +8,4 @@ hoy=$(grep -m1 '^fecha:' Jarvis-Vault/Jarvis/Panel.md | awk '{print $2}')
 if python3 collectors/estado_dia.py cerrado "$hoy"; then
   echo "Día $hoy ya cerrado"; exit 0
 fi
-JARVIS_URL=/ bin/telegram-send.sh "$(python3 collectors/estado_dia.py recordatorio)"
+JARVIS_URL=/ bin/avisar.sh "$(python3 collectors/estado_dia.py recordatorio)"

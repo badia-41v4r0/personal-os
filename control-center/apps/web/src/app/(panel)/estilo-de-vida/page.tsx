@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useAct, Field, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { Empty, ErrorState } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ export default function EstiloPage() {
   const a = useAct(list.reload);
   return (
     <>
-      <PageHeader title="Estilo de vida" description="Viajes, actividades, compras, garantías y lo que te interesa." />
+      <AreaHeader href="/estilo-de-vida/" title="Estilo de vida" summary="Viajes, actividades, compras, garantías y lo que te interesa." cifra={list.data?.length ? { valor: String(list.data.length), etiqueta: list.data.length === 1 ? "elemento" : "elementos" } : null} />
       {list.error && <ErrorState message={list.error} />}
       {a.ErrorBox}
       <div className="grid gap-4 lg:grid-cols-3">

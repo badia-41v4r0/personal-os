@@ -107,7 +107,7 @@ class SendIn(BaseModel):
 
 
 def _prompt_with_files(sid: str, text: str, names: list[str]) -> str:
-    """Añade al mensaje las rutas de los adjuntos (ya subidos a /trabajo/adjuntos), como hace Telegram con su inbox."""
+    """Añade al mensaje las rutas de los adjuntos (ya subidos a /trabajo/adjuntos)."""
     if not names:
         if not text.strip():
             raise HTTPException(422, "Mensaje vacío")
@@ -216,7 +216,8 @@ async def _run(sid: str, run_id: str, text: str) -> None:
             pos = perms.get("pos")
             if pos:  # credencial de este turno: solo abre lo que su agente puede usar
                 from .core import gateway
-                payload["pos_token"] = gateway.issue_token(run_id, pos["agent"], pos["tools"], pos["capabilities"])
+                from .delegaciones import contaminado
+                payload["pos_token"] = gateway.issue_token(run_id, pos["agent"], pos["tools"], pos["capabilities"], tainted=contaminado(run_id))
             s.status, s.last_activity = "running", utcnow()
         if gym:  # Coach del gym: foto del estado para su servidor MCP (solo lectura)
             from . import gym_plan

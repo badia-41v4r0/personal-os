@@ -6,6 +6,7 @@ import { ErrorState, Loading } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { api, post } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -87,6 +88,47 @@ export function Auditoria() {
             </div>
           ))}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Un solo chat con el asistente general, que reparte el trabajo entre los asistentes de cada apartado. */
+export function ChatUnicoCard() {
+  const { me, inst, reloadInst } = usePanel();
+  const cfg = useApi<{ unico?: boolean }>("/instancia/config/chat");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!inst || !cfg.data) return <Card><CardContent><Loading rows={2} /></CardContent></Card>;
+  const admin = me.role === "admin";
+  const activo = inst.chat_unico ?? !!cfg.data.unico;
+  const cambiar = async (v: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/instancia/config/chat", { method: "PUT", body: JSON.stringify({ unico: v }) });
+      await cfg.reload();
+      reloadInst();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader><CardTitle>Chat único</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <label className="flex min-h-11 items-center justify-between gap-3">
+          <span>Un solo chat con {inst.asistente}: los asistentes de cada apartado pasan a trabajar para él.</span>
+          <Switch checked={activo} disabled={busy || !admin} onCheckedChange={(v: boolean) => void cambiar(v)} aria-label="Chat único" />
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Con el chat único hablas siempre con {inst.asistente}, y él reparte las tareas entre los asistentes (puedes mencionarlos con @).
+          Las conversaciones antiguas de cada apartado se siguen pudiendo leer, pero ya no admiten mensajes nuevos. Si lo apagas, todo vuelve a como era.
+        </p>
+        {!admin && <p className="text-xs text-muted-foreground">Solo el administrador puede cambiarlo.</p>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </CardContent>
     </Card>
   );

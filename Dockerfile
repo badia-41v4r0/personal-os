@@ -1,7 +1,7 @@
 # Imagen del Personal OS: CLI de IA (Claude Code, Codex, OpenCode) + Python + Whisper local
 FROM oven/bun:1-debian AS bun
 
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git tmux python3 jq tzdata \

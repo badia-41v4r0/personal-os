@@ -7,9 +7,12 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  /* Solo para la portada de Inicio (el «periódico»): titulares serif y cuerpo Libre Franklin */
+  --font-portada: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-portada-sans: var(--font-franklin), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -41,6 +44,22 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* Paleta «Calma» (extras semánticos). Texto y fondo suave de cada color cumplen AA entre sí. */
+  --color-acc: var(--acc);              /* salvia de marca: rellenos, barras, puntos (NO para texto pequeño) */
+  --color-acc-ink: var(--acc-ink);      /* salvia para texto */
+  --color-acc-soft: var(--acc-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-plum: var(--plum);
+  --color-plum-soft: var(--plum-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-fill: var(--fill);            /* relleno de píldoras, segmentados, chips */
+  --color-line-2: var(--line-2);        /* borde más marcado (chips, campos) */
+  --color-faint: var(--faint);          /* terciario: placeholders y metadatos (≥ 4,4:1) */
+  --shadow-card: var(--cc-shadow);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -51,80 +70,109 @@
 }
 
 :root {
-  /* Claro: fondo azulado muy suave, tarjetas blancas y un acento azul. El color marca estado y foco. */
+  /* Calma: blanco roto cálido, tinta cálida y un único acento salvia. Diseño fusionado (privado/diseno/6-fusion.html). */
   color-scheme: light dark;
-  --radius: 0.75rem;
-  --background: oklch(0.984 0.003 250);
-  --foreground: oklch(0.24 0.02 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.02 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.02 255);
-  --primary: oklch(0.55 0.19 257);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.012 250);
-  --secondary-foreground: oklch(0.3 0.03 255);
-  --muted: oklch(0.96 0.006 250);
-  --muted-foreground: oklch(0.5 0.02 255);
-  --accent: oklch(0.945 0.02 250);
-  --accent-foreground: oklch(0.3 0.05 255);
-  --destructive: oklch(0.55 0.21 27);
-  --success: oklch(0.56 0.15 155);
-  --warning: oklch(0.6 0.14 70);
-  --border: oklch(0.915 0.008 250);
-  --input: oklch(0.905 0.01 250);
-  --ring: oklch(0.55 0.19 257 / 50%);
-  --chart-1: oklch(0.55 0.19 257);
-  --chart-2: oklch(0.6 0.15 155);
-  --chart-3: oklch(0.68 0.15 75);
-  --chart-4: oklch(0.55 0.18 300);
-  --chart-5: oklch(0.58 0.21 27);
-  --sidebar: oklch(0.995 0.002 250);
-  --sidebar-foreground: oklch(0.3 0.02 255);
-  --sidebar-primary: oklch(0.55 0.19 257);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.935 0.03 250);
-  --sidebar-accent-foreground: oklch(0.3 0.05 255);
-  --sidebar-border: oklch(0.925 0.008 250);
-  --sidebar-ring: oklch(0.55 0.19 257 / 50%);
+  --radius: 0.875rem; /* lg = 14 (r-sm), xl ≈ 20 (r-md), 3xl ≈ 28 (r-lg) */
+  --background: #F7F4EF;
+  --foreground: #2B2723;
+  --card: #FFFDFA;
+  --card-foreground: #2B2723;
+  --popover: #FFFDFA;
+  --popover-foreground: #2B2723;
+  --primary: #4A6D58;            /* salvia algo más honda que --acc: 5,3:1 sobre el fondo y 5,8:1 con texto blanco */
+  --primary-foreground: #FFFFFF;
+  --secondary: #EFEAE2;
+  --secondary-foreground: #2B2723;
+  --muted: #EFEAE2;
+  --muted-foreground: #6F675D;
+  --accent: #EFEAE2;
+  --accent-foreground: #2B2723;
+  --destructive: #9E412D;
+  --success: #3F6151;
+  --warning: #855815;
+  --border: #E6E0D6;
+  --input: #D8D0C4;
+  --ring: rgb(85 122 102 / 55%);
+  --chart-1: #557A66;
+  --chart-2: #4D7192;
+  --chart-3: #A8742A;
+  --chart-4: #866589;
+  --chart-5: #B0503C;
+  --sidebar: #F3EFE9;
+  --sidebar-foreground: #2B2723;
+  --sidebar-primary: #4A6D58;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EAE4DA;
+  --sidebar-accent-foreground: #2B2723;
+  --sidebar-border: #E6E0D6;
+  --sidebar-ring: rgb(85 122 102 / 55%);
+  --acc: #557A66;
+  --acc-ink: #3F6151;
+  --acc-soft: #E4ECE5;
+  --warn: #855815;
+  --warn-soft: #F4EAD8;
+  --info: #3D6080;
+  --info-soft: #E2EAF1;
+  --plum: #6F4F73;
+  --plum-soft: #EFE6EF;
+  --bad: #9E412D;
+  --bad-soft: #F5E2DC;
+  --fill: #EFEAE2;
+  --line-2: #D8D0C4;
+  --faint: #797164;
+  --cc-shadow: 0 1px 2px rgb(60 48 36 / 5%), 0 8px 24px rgb(60 48 36 / 6%);
 }
 
 @media (prefers-color-scheme: dark) {
 :root {
-  /* Grafito con un único acento cian. Sobrio: el color solo marca estado y foco. */
-  --background: oklch(0.155 0.006 250);
-  --foreground: oklch(0.96 0.004 250);
-  --card: oklch(0.195 0.008 250);
-  --card-foreground: oklch(0.96 0.004 250);
-  --popover: oklch(0.205 0.008 250);
-  --popover-foreground: oklch(0.96 0.004 250);
-  --primary: oklch(0.80 0.12 205);
-  --primary-foreground: oklch(0.18 0.02 230);
-  --secondary: oklch(0.255 0.01 250);
-  --secondary-foreground: oklch(0.96 0.004 250);
-  --muted: oklch(0.245 0.008 250);
-  --muted-foreground: oklch(0.68 0.012 250);
-  --accent: oklch(0.26 0.012 250);
-  --accent-foreground: oklch(0.96 0.004 250);
-  --destructive: oklch(0.70 0.19 22);
-  --success: oklch(0.76 0.15 155);
-  --warning: oklch(0.82 0.15 80);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.80 0.12 205 / 60%);
-  --chart-1: oklch(0.80 0.12 205);
-  --chart-2: oklch(0.76 0.15 155);
-  --chart-3: oklch(0.82 0.15 80);
-  --chart-4: oklch(0.70 0.16 300);
-  --chart-5: oklch(0.70 0.19 22);
-  --sidebar: oklch(0.175 0.007 250);
-  --sidebar-foreground: oklch(0.90 0.006 250);
-  --sidebar-primary: oklch(0.80 0.12 205);
-  --sidebar-primary-foreground: oklch(0.18 0.02 230);
-  --sidebar-accent: oklch(0.24 0.01 250);
-  --sidebar-accent-foreground: oklch(0.96 0.004 250);
-  --sidebar-border: oklch(1 0 0 / 7%);
-  --sidebar-ring: oklch(0.80 0.12 205 / 60%);
+  --background: #161513;
+  --foreground: #EEE8DF;
+  --card: #201E1B;
+  --card-foreground: #EEE8DF;
+  --popover: #26231F;
+  --popover-foreground: #EEE8DF;
+  --primary: #8FBA9F;
+  --primary-foreground: #10140F;
+  --secondary: #2A2723;
+  --secondary-foreground: #EEE8DF;
+  --muted: #2A2723;
+  --muted-foreground: #A89F93;
+  --accent: #2A2723;
+  --accent-foreground: #EEE8DF;
+  --destructive: #E08A76;
+  --success: #8FBA9F;
+  --warning: #D9A65A;
+  --border: #2F2B27;
+  --input: #3E3A34;
+  --ring: rgb(143 186 159 / 60%);
+  --chart-1: #8FBA9F;
+  --chart-2: #8DB0D1;
+  --chart-3: #D9A65A;
+  --chart-4: #C2A3C5;
+  --chart-5: #E08A76;
+  --sidebar: #1B1A17;
+  --sidebar-foreground: #EEE8DF;
+  --sidebar-primary: #8FBA9F;
+  --sidebar-primary-foreground: #10140F;
+  --sidebar-accent: #2A2723;
+  --sidebar-accent-foreground: #EEE8DF;
+  --sidebar-border: #2F2B27;
+  --sidebar-ring: rgb(143 186 159 / 60%);
+  --acc: #8FBA9F;
+  --acc-ink: #A9CDB6;
+  --acc-soft: rgb(143 186 159 / 14%);
+  --warn: #D9A65A;
+  --warn-soft: rgb(217 166 90 / 14%);
+  --info: #8DB0D1;
+  --info-soft: rgb(141 176 209 / 14%);
+  --plum: #C2A3C5;
+  --plum-soft: rgb(194 163 197 / 14%);
+  --bad: #E08A76;
+  --bad-soft: rgb(224 138 118 / 14%);
+  --fill: #2A2723;
+  --line-2: #3E3A34;
+  --faint: #8C8478;
+  --cc-shadow: 0 1px 0 rgb(255 255 255 / 3%), 0 10px 30px rgb(0 0 0 / 35%);
 }
 }
 
@@ -134,7 +182,11 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  ::placeholder { color: var(--faint); opacity: 1; }
   html {
     @apply font-sans;
   }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clapperboard, Film, Plus, RefreshCw, Search, Star, Trash2, Tv } from "lucide-react";
 import { useAct, Field, TextField, selectClass } from "@/components/cc/form";
-import { PageHeader } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -264,7 +264,7 @@ function PelisYSeries() {
 export default function OcioPage() {
   return (
     <>
-      <PageHeader title="Ocio" description="Lo que ves, lo que quieres ver y lo que te ha gustado." />
+      <AreaHeader href="/ocio/" title="Ocio" summary="Lo que ves, lo que quieres ver y lo que te ha gustado." />
       <Tabs defaultValue="pantalla">
         <TabsList>
           <TabsTrigger value="pantalla"><Clapperboard /> Pelis y series</TabsTrigger>

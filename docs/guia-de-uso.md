@@ -19,7 +19,7 @@ Ajustes → Tú y tu cuenta. Al escribir (o con la flecha, o `Ctrl+J`) se despli
   3 cosas · 12 s»: tócalo para ver cada paso. Si pliegas el chat mientras trabaja, la barra te lo sigue contando.
 - `Esc` lo pliega. La conversación sigue donde la dejaste.
 
-Telegram queda para los avisos. Su sesión y las sesiones independientes están en Ajustes → Avanzado → Conversaciones.
+La sesión principal y las sesiones independientes están en Ajustes → Avanzado → Conversaciones.
 
 `Ctrl+K` (o la lupa) busca apartados, secciones de Ajustes y notas de tu vault.
 
@@ -101,7 +101,7 @@ nace como propuesta y lo confirmas tú.
 | Tú y tu cuenta | Usuario y contraseña del panel, cómo te llama tu asistente y cómo se llama |
 | Motor de IA | Claude, Codex, OpenCode (Go, Zen u OpenRouter) o Antigravity, con su token o clave (ver [motores-de-ia.md](motores-de-ia.md)) |
 | Módulos | Activar y desactivar apartados, y «Configurar con su asistente» |
-| Conexiones | Google, GitHub, campus, Hevy, Telegram y los avisos en el móvil: estado de cada una y cómo conectarla |
+| Conexiones | Google, GitHub, campus, Hevy y los avisos en el móvil: estado de cada una y cómo conectarla |
 | Automatizaciones | Horario de las rutinas (briefing, cierre, revisión semanal, recopilación) |
 | Autonomía | Pausar todos los agentes y comprobar la auditoría |
 | Versiones | Actualizar Personal OS, deshacer personalizaciones del Constructor y restaurar copias de seguridad |
@@ -123,11 +123,6 @@ Solo puede haber una personalización abierta a la vez. Lo aplicado se puede des
 La primera vez que abres un apartado aparece «Primera vez en…». Con **Configurar con el asistente** se abre un chat que
 te pregunta lo necesario y te deja una propuesta para aprobar. **Ahora no** la quita; puedes volver a lanzarlo desde
 Ajustes → Módulos → «Configurar con su asistente», o desde «Te falta por configurar» en Inicio.
-
-## Telegram (opcional)
-
-Solo de salida: copia las alertas críticas a un bot tuyo. Activa el módulo «Avisos por Telegram» y pon el token del bot
-y tu chat id en Ajustes → Conexiones. Lo que le escribas al bot no lo lee nadie.
 
 ## Direcciones antiguas
 

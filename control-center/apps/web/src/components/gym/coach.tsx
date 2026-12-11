@@ -130,8 +130,8 @@ function ReportView({ id }: { id: number }) {
       {d.objetivos_proximo_mes && <div><b>Objetivos del próximo mes</b><ul className="list-disc pl-5 text-xs">{d.objetivos_proximo_mes.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button size="sm" variant="outline" onClick={async () => {
-          try { await post(`/gym/reports/${id}/send`); setMsg({ ok: true, text: "Enviado por Telegram." }); r.reload(); } catch (e) { setMsg({ ok: false, text: errMsg(e) }); }
-        }}><Send /> Enviar resumen por Telegram</Button>
+          try { await post(`/gym/reports/${id}/send`); setMsg({ ok: true, text: "Enviado a la Bandeja." }); r.reload(); } catch (e) { setMsg({ ok: false, text: errMsg(e) }); }
+        }}><Send /> Enviar resumen a la Bandeja</Button>
         {r.data.enviado && <span className="text-xs text-muted-foreground">Enviado el {r.data.enviado.slice(0, 16).replace("T", " ")}</span>}
       </div>
       {msg && <Msg {...msg} />}

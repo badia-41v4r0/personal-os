@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ArrowLeft, ExternalLink, FolderGit2, GitBranch, GitPullRequest, RefreshCw, CircleDot } from "lucide-react";
 import { cn } from "cn";
-import { PageHeader, usePanel } from "@/components/cc/shell";
+import { usePanel } from "@/components/cc/shell";
+import { AreaHeader } from "@/components/cc/pagina";
 import { ETIQUETAS_DESTACADAS, ProyectoCabecera, ProyectoDetalle } from "@extensiones";
 import { Empty, ErrorState, Loading } from "@/components/cc/states";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +38,7 @@ function Detail({ name }: { name: string }) {
   const issues = [...p.github.issues].sort((a, b) => Number(isDecision(b)) - Number(isDecision(a)));
   return (
     <>
-      <PageHeader title={p.nombre} description={`${areas[String(p.config.area)] ?? p.config.area} · programador con ${p.config.modelo}, ${p.config.minutos} min${p.config.subagentes ? ", con subagentes" : ""}`}
+      <AreaHeader href="/proyectos/" title={p.nombre} summary={`${areas[String(p.config.area)] ?? p.config.area} · programador con ${p.config.modelo}, ${p.config.minutos} min${p.config.subagentes ? ", con subagentes" : ""}`}
         actions={<div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => router.push("/proyectos/")}><ArrowLeft /> Proyectos</Button>
           <a href={`https://github.com/${p.owner}/${p.nombre}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[0.8rem] ring-1 ring-border hover:bg-muted"><ExternalLink className="size-3.5" /> GitHub</a>
@@ -103,7 +104,7 @@ function List() {
   const p = useApi<Project[]>(`/projects${refresh ? `?refresh=true&n=${refresh}` : ""}`);
   return (
     <>
-      <PageHeader title="Projects" description="Repos del programador (programador/repos.json), su estado y los encargos."
+      <AreaHeader href="/proyectos/" title="Proyectos" summary="Repos del programador (programador/repos.json), su estado y los encargos." cifra={p.data ? { valor: String(p.data.length), etiqueta: p.data.length === 1 ? "repo" : "repos" } : null}
         actions={<Button variant="outline" size="sm" onClick={() => setRefresh((n) => n + 1)}><RefreshCw /> Actualizar GitHub</Button>} />
       {p.error && <ErrorState message={p.error} />}
       {p.loading && <Loading rows={5} />}

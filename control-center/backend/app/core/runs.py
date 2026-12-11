@@ -183,10 +183,11 @@ def _write_voice(voz: str, text: str) -> None:
 
 
 async def _deliver(nombre: str, status: str, result: str) -> None:
-    """El resultado de una rutina es el aviso: llega por Telegram, al panel y como push."""
+    """El resultado de una rutina es el aviso: llega a la Bandeja del panel y como push."""
     texto = result.strip() if status == "done" else f"⚠️ La rutina «{nombre}» ha fallado. Mírala en Automatizaciones."
     if texto and texto != SILENCIO:
-        await hostagent.call("/v1/notify/telegram", method="POST", json={"text": texto[:AVISO_MAX], "level": "info" if status == "done" else "action"}, timeout=40)
+        titulo, _, cuerpo = texto[:AVISO_MAX].partition("\n")
+        await notifications.enviar("info" if status == "done" else "action", titulo, cuerpo.strip(), source="rutina")
 
 
 async def _execute(sid: str, run_id: str, text: str, notify: bool, route: model_gateway.Route | None = None, voz: str = "", rutina: str = "") -> None:
@@ -210,26 +211,33 @@ async def _execute(sid: str, run_id: str, text: str, notify: bool, route: model_
         await notifications.enviar("info" if status == "done" else "action", titulo, result[:1000], "/conversaciones/", "jarvis")
 
 
-def submit(text: str, actor: str, *, notify: bool = False, specialist: orchestrator.Specialist | None = None, voz: str = "", rutina: str = "",
-           sid: str | None = None, contenido: str | None = None) -> dict:
-    """`sid`: conversación concreta (ya creada). `contenido`: lo que se guarda como mensaje del usuario, si no es el texto."""
+def preparar(text: str, actor: str, *, specialist: orchestrator.Specialist | None = None, sid: str | None = None,
+             contenido: str | None = None, canal: str = "web", kind: str = "runtime"):
+    """Deja el turno en cola (sesión, AgentRun y mensaje del usuario) sin lanzarlo: (sid, run_id, ruta, especialista)."""
     spec = specialist or orchestrator.pick(text)
     run_id = str(uuid.uuid4())
     fija = sid
     try:
         with session_scope() as db:
-            s, route = _session(db, spec, _day(), text, sid=fija)
+            s, route = _session(db, spec, _day(), text, sid=fija, kind=kind)
             sid = s.id
     except IntegrityError:
         # Dos mensajes a la vez crearon la conversación del día: la otra ya existe, se sigue con ella
         with session_scope() as db:
-            s, route = _session(db, spec, _day(), text, sid=fija)
+            s, route = _session(db, spec, _day(), text, sid=fija, kind=kind)
             sid = s.id
     with session_scope() as db:
-        db.add(AgentRun(id=run_id, session_id=sid, agent_id=None, channel="web", status="queued"))
-        db.add(Message(session_id=sid, role="user", channel="web", content=contenido or text, run_id=run_id))
+        db.add(AgentRun(id=run_id, session_id=sid, agent_id=None, channel=canal, status="queued"))
+        db.add(Message(session_id=sid, role="user", channel=canal, content=contenido or text, run_id=run_id))
         events.audit(db, actor, "chat.runtime.send", target=run_id, especialista=spec.name, chars=len(text))
         events.publish("run.queued", {"run_id": run_id, "session_id": sid}, db=db)
+    return sid, run_id, route, spec
+
+
+def submit(text: str, actor: str, *, notify: bool = False, specialist: orchestrator.Specialist | None = None, voz: str = "", rutina: str = "",
+           sid: str | None = None, contenido: str | None = None, canal: str = "web") -> dict:
+    """`sid`: conversación concreta (ya creada). `contenido`: lo que se guarda como mensaje del usuario, si no es el texto."""
+    sid, run_id, route, spec = preparar(text, actor, specialist=specialist, sid=sid, contenido=contenido, canal=canal)
 
     def start() -> None:
         t = asyncio.create_task(_execute(sid, run_id, text, notify, route, voz, rutina))

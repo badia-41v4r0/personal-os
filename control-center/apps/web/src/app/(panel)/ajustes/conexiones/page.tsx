@@ -6,8 +6,7 @@ import { StatusDot, type Level } from "@/components/cc/status";
 import { ErrorState, Loading } from "@/components/cc/states";
 import { GoogleCard } from "@/components/cc/google-card";
 import { AvisosPush } from "@/components/cc/avisos-push";
-import { CredencialForm, useCredenciales } from "@/components/cc/credencial";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useApi } from "@/lib/hooks";
 import { asistente } from "@/lib/asistente";
 
@@ -40,22 +39,6 @@ function Fila({ i }: { i: Integracion }) {
   );
 }
 
-function Telegram({ onCambio }: { onCambio: () => void }) {
-  const c = useCredenciales();
-  if (!c.data) return null;
-  const listo = () => { c.reload(); onCambio(); };
-  return (
-    <Card>
-      <CardHeader><CardTitle>Telegram</CardTitle></CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <p className="text-xs text-muted-foreground">Solo de salida: copia las alertas críticas a un bot tuyo. Crea el bot con @BotFather; tu chat id te lo da @userinfobot. Lo que le escribas al bot no lo lee nadie.</p>
-        <CredencialForm clave="TELEGRAM_BOT_TOKEN" etiqueta="Token del bot" placeholder="123456789:AA…" puesta={c.data.TELEGRAM_BOT_TOKEN} onGuardada={listo} />
-        <CredencialForm clave="TELEGRAM_CHAT_ID" etiqueta="Tu chat id" placeholder="123456789" secreta={false} puesta={c.data.TELEGRAM_CHAT_ID} onGuardada={listo} />
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function ConexionesPage() {
   const list = useApi<Integracion[]>("/home/integraciones", 60000);
   const activas = list.data?.filter((i) => i.activa) ?? [];
@@ -74,7 +57,6 @@ export default function ConexionesPage() {
             </CardContent>
           </Card>
           {(usa("google") || usa("gmail")) && <GoogleCard />}
-          {usa("telegram") && <Telegram onCambio={list.reload} />}
           <section aria-labelledby="avisos-push" className="space-y-3">
             <h2 id="avisos-push" className="text-sm font-medium">Avisos en el móvil y el PC</h2>
             <AvisosPush />

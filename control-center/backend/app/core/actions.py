@@ -13,6 +13,7 @@ import json
 import logging
 import threading
 import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Callable
@@ -49,6 +50,8 @@ class Capability:
 
 
 REGISTRY: dict[str, Capability] = {}
+# Turno del agente que pidió la acción que se está ejecutando (los manejadores solo reciben payload y db)
+RUN_ID: ContextVar[str] = ContextVar("accion_run_id", default="")
 # Nivel que no se puede cambiar desde el panel: lo que sale a terceros sin vuelta atrás (enviar una candidatura)
 FIXED_LEVEL: set[str] = set()
 
@@ -101,12 +104,14 @@ def _run(action_id: str) -> dict:
         cap = REGISTRY[a.capability]
         a.status = "executing"
         payload = dict(a.payload)
+        token = RUN_ID.set(a.run_id or "")
     try:
         with session_scope() as db:
             result = cap.handler(payload, db) or {}
     except Exception as e:  # noqa: BLE001  el fallo se registra y se le cuenta al agente, nunca se reintenta a ciegas
         if isinstance(e, KeyError):
             e = ValueError(f"Falta el argumento {e}")
+        RUN_ID.reset(token)
         log.warning("acción %s falló: %s", action_id, e)
         with session_scope() as db:
             a = db.get(Action, action_id)
@@ -114,6 +119,7 @@ def _run(action_id: str) -> dict:
             events.audit(db, a.actor, "action.failed", a.capability, outcome="error", actor_type=a.actor_type,
                          run_id=a.run_id, action_id=a.id, error=str(e)[:300])
             return _view(a)
+    RUN_ID.reset(token)
     with session_scope() as db:
         a = db.get(Action, action_id)
         a.status, a.result, a.finished_at = "done", result, utcnow()

@@ -1,0 +1,131 @@
+name: Apple
+
+# Compila la app de iPhone (control-center/apps/ios) y deja un IPA sin firmar como artefacto, y la app de Mac
+# (PersonalOSMac, Apple Silicon) firmada ad hoc en un zip.
+# Para instalarlo se firma en el propio iPhone con SideStore: ver control-center/apps/ios/LEEME.md.
+
+on:
+  push:
+    paths:
+      - "control-center/apps/ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: control-center/apps/ios
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Elegir Xcode 16
+        working-directory: .
+        run: |
+          # macos-15 trae varias versiones de Xcode: se usa la 16 más reciente si está instalada.
+          X=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Pruebas de PersonalOSKit
+        working-directory: control-center/apps/ios/PersonalOSKit
+        run: swift test
+
+      - name: Versión del servidor que instalará la app (la misma de esta compilación)
+        run: printf 'let refCompilacion = "%s"\n' "${{ github.ref_name }}" > PersonalOS/Servidor/RefCompilacion.swift
+
+      - name: Generar el proyecto
+        run: xcodegen generate
+
+      - name: Compilar (Release, sin firmar)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PersonalOS.xcodeproj \
+            -scheme PersonalOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build | tee build.log | tail -n 40
+
+      - name: Empaquetar el IPA sin firmar
+        run: |
+          rm -rf Payload PersonalOS.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PersonalOS.app Payload/
+          zip -qry PersonalOS.ipa Payload
+          ls -lh PersonalOS.ipa
+
+      - name: Subir el IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-ipa
+          path: control-center/apps/ios/PersonalOS.ipa
+          if-no-files-found: error
+
+      - name: Compilar la app de Mac (Release, sin firmar)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PersonalOS.xcodeproj \
+            -scheme PersonalOSMac \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath build-mac \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build | tee build-mac.log | tail -n 40
+
+      - name: Firmar ad hoc y empaquetar la app de Mac
+        run: |
+          set -e
+          rm -rf mac-out PersonalOS-mac.zip
+          mkdir mac-out
+          cp -R "build-mac/Build/Products/Release/Personal OS.app" mac-out/
+          # En Apple Silicon una app sin firma no arranca: la firma ad hoc basta (no es una firma de desarrollador).
+          # Con el permiso com.apple.security.virtualization (la máquina virtual del modo servidor): sin él, Virtualization falla.
+          codesign --force --deep -s - --entitlements Config/PersonalOSMac.entitlements "mac-out/Personal OS.app"
+          codesign -d --entitlements - "mac-out/Personal OS.app" 2>&1 | grep -q "com.apple.security.virtualization"
+          codesign --verify --deep --strict "mac-out/Personal OS.app"
+          lipo -archs "mac-out/Personal OS.app/Contents/MacOS/Personal OS"
+          ditto -c -k --keepParent "mac-out/Personal OS.app" PersonalOS-mac.zip
+          ls -lh PersonalOS-mac.zip
+
+      - name: Subir la app de Mac
+        uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-mac
+          path: control-center/apps/ios/PersonalOS-mac.zip
+          if-no-files-found: error
+
+      - name: Mostrar los errores de compilación
+        if: failure()
+        run: grep -hE "error:" build.log build-mac.log 2>/dev/null | sort -u | head -n 60 || true
+
+      - name: Subir el registro de compilación si falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: |
+            control-center/apps/ios/build.log
+            control-center/apps/ios/build-mac.log
+          if-no-files-found: ignore

@@ -27,7 +27,7 @@ Contenedor efímero por turno (`--read-only`, `cap_drop ALL`, 1 GB / 1 CPU), sin
 Ver `ordenadores-virtuales.md`: usuario sin privilegios, raíz de solo lectura, sin capacidades, sin red por defecto, sin puertos, sin secretos; contenedores (no VMs). Los agentes solo los tocan por una pasarela por turno limitada a su ordenador.
 
 ## Alertas
-Las críticas se avisan por Telegram a través del Host Agent (`bin/telegram-send.sh`): el backend nunca ve el token del bot.
+Las críticas se avisan por el sistema de avisos del panel (Bandeja y Web Push).
 
 ## Pruebas de seguridad automatizadas
 Acceso sin sesión (401), CSRF y Origin (403), WebSocket con origen ajeno o sin cookie, bloqueo por fuerza bruta, rutas arbitrarias en el lector de transcripciones, unidades y contenedores fuera de la lista en el Host Agent, auditoría de denegaciones. `cd backend && uv run pytest`.

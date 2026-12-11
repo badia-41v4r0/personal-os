@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..core import runs
 from ..db import get_db, session_scope
 from ..models import AgentRun, AuditLog, ChatSession
-from ..security import (COOKIE, WS_RECHECK_SECONDS, Principal, session_alive, authenticate, client_ip, create_session, current_principal,
+from ..security import (COOKIE, WS_RECHECK_SECONDS, credencial, Principal, session_alive, authenticate, client_ip, create_session, current_principal,
                         origin_ok, require_admin, websocket_principal)
 
 router = APIRouter(prefix="/api/v1")
@@ -151,7 +151,7 @@ async def ws(websocket: WebSocket, after: int = 0):
         await websocket.close(code=4401)
         return
     await websocket.accept()
-    token = websocket.cookies.get(COOKIE)
+    token, kind = credencial(websocket.headers, websocket.cookies)
     q = events.subscribe()
     try:
         last = after
@@ -165,7 +165,7 @@ async def ws(websocket: WebSocket, after: int = 0):
                 return
             if time.monotonic() - checked >= WS_RECHECK_SECONDS:
                 checked = time.monotonic()
-                if not session_alive(token):
+                if not session_alive(token, kind):
                     await websocket.close(code=4401)
                     return
             try:
@@ -205,7 +205,7 @@ def runtime_get(_: Principal = Depends(current_principal)):
 
 @router.post("/runtime")
 def runtime_set(body: RuntimeIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db, scope="function")):
-    """Cambia quién atiende el chat, sin reiniciar nada. Telegram sigue en tmux hasta retirarlo."""
+    """Cambia quién atiende el chat, sin reiniciar nada."""
     runs.set_mode(body.modo)
     events.audit(db, p.name, "runtime.set", body.modo)
     return {"modo": body.modo}
@@ -360,7 +360,6 @@ MAX_VOICE_BYTES = 20 * 1024 * 1024
 
 class SendIn(BaseModel):
     text: str = Field("", max_length=4000)
-    telegram: bool = False
     attachments: list[str] = Field(default_factory=list, max_length=archivos.MAX_FILES)
 
 
@@ -386,7 +385,7 @@ def send_main(body: SendIn, p: Principal = Depends(require_admin)):
         raise HTTPException(422, "Mensaje demasiado largo con los adjuntos")
     if runs.mode() == "runs":
         return runs.submit(text, p.name)
-    return main_session.submit(text, body.telegram, p.name)
+    return main_session.submit(text, p.name)
 
 
 @router.post("/sessions/main/upload")

@@ -1,7 +1,7 @@
 import {
   Activity, Bot, BookOpen, CalendarDays, Cpu, Dumbbell, FolderGit2, GraduationCap, Heart, HomeIcon, Inbox, Landmark,
   LayersIcon, ListChecks, ListTree, MessagesSquare, Monitor as MonitorIcon, Plane, Plug, Popcorn, ScrollText, Server, Settings, ShieldCheck, ShoppingBag,
-  BriefcaseBusiness, History, Target, UserRound, Zap,
+  BriefcaseBusiness, History, LayoutGrid, Target, UserRound, Zap,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: typeof Activity; hint?: string };
@@ -56,7 +56,7 @@ export const AJUSTES_GROUPS: NavGroup[] = [
       { href: "/ajustes/", label: "Tú y tu cuenta", icon: UserRound, hint: "Usuario, contraseña, tu nombre y el de tu asistente" },
       { href: "/ajustes/motor/", label: "Motor de IA", icon: Cpu, hint: "Claude, Codex, OpenRouter o Antigravity, y sus credenciales" },
       { href: "/ajustes/modulos/", label: "Módulos", icon: LayersIcon, hint: "Activar apartados y configurarlos con su asistente" },
-      { href: "/ajustes/conexiones/", label: "Conexiones", icon: Plug, hint: "Google, GitHub, campus, Telegram y avisos en el móvil" },
+      { href: "/ajustes/conexiones/", label: "Conexiones", icon: Plug, hint: "Google, GitHub, campus y avisos en el móvil" },
       { href: "/ajustes/automatizaciones/", label: "Automatizaciones", icon: Zap, hint: "Horario de las rutinas" },
       { href: "/ajustes/permisos/", label: "Autonomía", icon: ShieldCheck, hint: "Qué pueden hacer los agentes sin preguntarte" },
       { href: "/ajustes/versiones/", label: "Versiones", icon: History, hint: "Actualizar Personal OS, deshacer personalizaciones y copias de seguridad" },
@@ -77,7 +77,13 @@ export const AJUSTES_GROUPS: NavGroup[] = [
 ];
 export const AJUSTES: NavItem[] = AJUSTES_GROUPS.flatMap((g) => g.items);
 
-/** Barra inferior del móvil. */
+/** Índice de las áreas (y de todo lo demás: Tareas, Conocimiento, Ajustes). Es la última pestaña del móvil. */
+export const NAV_AREAS: NavItem = { href: "/areas/", label: "Áreas", icon: LayoutGrid };
+
+/**
+ * Barra inferior del móvil: Inicio · Agenda · Jarvis (botón central, abre el chat) · Bandeja · Áreas.
+ * Aquí solo van las pestañas que son enlaces; el shell intercala Jarvis y añade Áreas.
+ */
 export const NAV_MOBILE: NavItem[] = [
   { href: "/", label: "Inicio", icon: HomeIcon },
   { href: "/agenda/", label: "Agenda", icon: CalendarDays },
@@ -104,7 +110,7 @@ export function enSeccion(href: string, path: string): boolean {
 
 /** Título de la sección para la cabecera del móvil (Inicio usa la fecha). */
 export function tituloDe(path: string): string | null {
-  if (sinBarra(path) === "/mas") return "Más";
+  if (sinBarra(path) === "/areas" || sinBarra(path) === "/mas") return "Áreas";
   if (sinBarra(path) === "" || path.startsWith("/bienvenida")) return null;
   const candidatos = [...NAV.filter((i) => i.href !== "/"), ...AJUSTES];
   let mejor: NavItem | null = null;

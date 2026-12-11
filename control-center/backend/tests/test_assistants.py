@@ -199,13 +199,14 @@ def test_la_rutina_avisa_con_su_respuesta_salvo_silencio(monkeypatch):
     import asyncio
     enviado = []
 
-    async def call(path, **kw):
-        enviado.append(kw["json"])
-    monkeypatch.setattr(runs.hostagent, "call", call)
-    asyncio.run(runs._deliver("briefing", "done", "Buenos días"))
+    async def enviar(level, title, body="", url="", source="", **kw):
+        enviado.append({"level": level, "title": title, "body": body})
+    monkeypatch.setattr(runs.notifications, "enviar", enviar)
+    asyncio.run(runs._deliver("briefing", "done", "Buenos días\nQué tal"))
     asyncio.run(runs._deliver("cierre", "done", runs.SILENCIO))
     asyncio.run(runs._deliver("semanal", "failed", ""))
-    assert enviado[0]["text"] == "Buenos días" and len(enviado) == 2 and "ha fallado" in enviado[1]["text"]
+    assert enviado[0] == {"level": "info", "title": "Buenos días", "body": "Qué tal"} and len(enviado) == 2
+    assert enviado[1]["level"] == "action" and "ha fallado" in enviado[1]["title"]
 
 
 def test_encargo_pide_aprobacion_y_va_a_la_cola(client, monkeypatch):

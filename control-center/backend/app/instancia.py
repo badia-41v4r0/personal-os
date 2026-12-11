@@ -37,6 +37,7 @@ ESQUEMAS: dict[str, dict[str, type | tuple]] = {
     "agenda": {"calendarios_ocultos": list},
     "ia": {"proveedor": str, "relevo": bool, "modelos": dict, "limite_mensual_usd": (int, float)},
     "onboarding": {"hecho": bool, "apartados": dict},
+    "chat": {"unico": bool},
 }
 MAX_BYTES = 200_000
 
@@ -108,7 +109,8 @@ def onboarding_estado() -> dict:
 def instancia():
     perfil = ajustes.leer("perfil")
     return {"nombre": perfil.get("nombre") or "", "asistente": ajustes.asistente(), "idioma": perfil.get("idioma") or "es", "areas": ajustes.areas(),
-            "modulos": modules.vista(), "onboarding": onboarding_estado()}
+            "modulos": modules.vista(), "onboarding": onboarding_estado(),
+            "chat_unico": bool(ajustes.leer("chat").get("unico"))}
 
 
 class ModulosIn(BaseModel):
@@ -205,9 +207,9 @@ async def motor_codex(p: Principal = Depends(require_admin)):
     return r
 
 
-# ---------- credenciales del .env (token de Claude, Telegram): las escribe el Host Agent, aquí nunca se ven ----------
+# ---------- credenciales del .env (token de Claude): las escribe el Host Agent, aquí nunca se ven ----------
 
-CREDENCIALES = ("CLAUDE_CODE_OAUTH_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
+CREDENCIALES = ("CLAUDE_CODE_OAUTH_TOKEN",)
 
 
 class ValorIn(BaseModel):

@@ -3,6 +3,7 @@
   uv run python -m app.cli set-password <usuario>          (pregunta la contraseña)
   uv run python -m app.cli set-password <usuario> --random   (genera una y la guarda en secrets/, permisos 600)
   uv run python -m app.cli crear-admin                     (admin/admin si no hay usuarios; obliga a cambiarlo al entrar)
+  uv run python -m app.cli openapi                         (reescribe control-center/docs/openapi.json)
 """
 import getpass
 import os
@@ -61,7 +62,20 @@ def crear_admin_inicial() -> None:
     print("Usuario inicial: admin / admin (el panel pedirá cambiarlo al entrar).")
 
 
+OPENAPI = ROOT / "control-center/docs/openapi.json"
+
+
+def openapi_json() -> str:
+    import json
+    from .main import app
+    return json.dumps(app.openapi(), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["openapi"]:
+        OPENAPI.write_text(openapi_json())
+        print(f"Esquema guardado en {OPENAPI}")
+        sys.exit(0)
     if len(sys.argv) in (3, 4) and sys.argv[1] == "set-password":
         set_password(sys.argv[2], random_pw=sys.argv[3:] == ["--random"])
     elif sys.argv[1:] == ["crear-admin"]:

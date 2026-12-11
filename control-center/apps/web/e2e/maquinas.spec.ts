@@ -20,10 +20,11 @@ async function login(page: Page) {
   await page.getByLabel("Usuario").fill(USER);
   await page.getByLabel("Contraseña").fill(PASS);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /^Buen(os|as) (días|tardes|noches)/ })).toBeVisible();
+  await expect(page.locator(".portada h1")).toBeVisible(); // Inicio (la portada)
 }
 
 test("la sección de máquinas locales se ve", async ({ page }) => {
+  test.skip(process.env.CC_E2E_ORDENADORES !== "1", "necesita el módulo Ordenadores virtuales activo (CC_E2E_ORDENADORES=1)");
   await login(page);
   await page.goto("/ajustes/ordenadores/");
   await expect(page.getByRole("heading", { name: "Máquinas locales" })).toBeVisible();

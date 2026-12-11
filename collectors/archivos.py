@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Carpeta común de archivos del usuario (en el PC: <carpeta del proyecto>/archivos; en el contenedor: /archivos).
 
-Lo que llega desde el panel (o lo que Jarvis guarda de Telegram) entra en `Entrada/AAAA-MM-DD/`. Jarvis lo ordena
+Lo que llega desde el panel entra en `Entrada/AAAA-MM-DD/`. Jarvis lo ordena
 en subcarpetas con este script, que solo trabaja DENTRO de la carpeta común: no sobrescribe, no borra y no sigue
 enlaces. Uso:
 
@@ -9,8 +9,6 @@ enlaces. Uso:
   archivos.py mover <origen> <carpeta>      mueve un archivo o carpeta a <carpeta> (la crea si hace falta)
   archivos.py renombrar <origen> <nombre>   cambia el nombre sin moverlo
   archivos.py carpeta <carpeta>             crea una carpeta
-  archivos.py guardar <ruta-telegram> [carpeta]
-                                            copia un archivo de la bandeja de Telegram (por defecto a Entrada/hoy)
 
 Las rutas son relativas a la carpeta común (también vale con /archivos/ delante).
 """
@@ -22,7 +20,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path("/archivos") if Path("/archivos").is_dir() else Path(__file__).resolve().parent.parent / "archivos"
-TELEGRAM_INBOX = Path("/home/node/.claude/channels/telegram/inbox")
 NOMBRE_MAL = re.compile(r"[\x00-\x1f\x7f/\\]")
 
 
@@ -136,26 +133,10 @@ def renombrar(origen: str, nombre: str) -> str:
     return f"Renombrado: {_mostrar(o)} → {_mostrar(final)}"
 
 
-def guardar(ruta_telegram: str, destino_carpeta: str = "") -> str:
-    src = Path(ruta_telegram)
-    inbox = TELEGRAM_INBOX.resolve()
-    if src.is_symlink() or not src.is_file() or inbox not in src.resolve().parents:
-        raise Error("Solo se pueden guardar archivos de la bandeja de Telegram")
-    if destino_carpeta:
-        carpeta(destino_carpeta)
-        d = _rel(destino_carpeta)
-    else:
-        d = entrada_hoy()
-        d.mkdir(parents=True, exist_ok=True)
-    final = _libre(d / _nombre(src.name))
-    shutil.copyfile(src, final)
-    return f"Guardado: {_mostrar(final)}"
-
-
 def main(argv: list[str]) -> int:
     ROOT.mkdir(exist_ok=True)
     cmds = {"listar": (listar, 0, 1), "carpeta": (carpeta, 1, 1), "mover": (mover, 2, 2),
-            "renombrar": (renombrar, 2, 2), "guardar": (guardar, 1, 2)}
+            "renombrar": (renombrar, 2, 2)}
     if not argv or argv[0] not in cmds:
         print(__doc__)
         return 2

@@ -1,0 +1,114 @@
+name: PersonalOS
+options:
+  bundleIdPrefix: app.personalos
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+packages:
+  PersonalOSKit:
+    path: PersonalOSKit
+targets:
+  PersonalOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: PersonalOS
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: PersonalOSKit
+    info:
+      path: PersonalOS/Info.plist
+      properties:
+        CFBundleDisplayName: Personal OS
+        CFBundleDevelopmentRegion: es
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLName: app.personalos.ios
+            CFBundleURLSchemes:
+              - personalos
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Personal OS se conecta a tu servidor cuando está en tu red local.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.personalos.ios
+        PRODUCT_NAME: PersonalOS
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+
+  # La app de Mac (solo cliente, Apple Silicon). Comparte con la de iPhone todo `PersonalOS/` (modelos y vistas);
+  # lo que difiere va con `#if os(iOS)` / `#if os(macOS)` (ver PersonalOS/Design/Compat.swift).
+  # Sin App Sandbox a propósito: el servidor en este Mac (máquina virtual) necesitará permisos propios como
+  # com.apple.security.virtualization, y así el llavero y la red funcionan sin perfil de aprovisionamiento.
+  PersonalOSMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: PersonalOS
+        excludes:
+          - Info.plist
+          - Assets.xcassets
+      - path: PersonalOSMac
+    dependencies:
+      - package: PersonalOSKit
+      # Máquina virtual del modo servidor y «abrir al iniciar sesión»: solo la app de Mac.
+      - sdk: Virtualization.framework
+      - sdk: ServiceManagement.framework
+    info:
+      path: PersonalOSMac/Info.plist
+      properties:
+        CFBundleName: Personal OS
+        CFBundleDisplayName: Personal OS
+        CFBundleDevelopmentRegion: es
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSMinimumSystemVersion: "14.0"
+        LSApplicationCategoryType: public.app-category.productivity
+        NSPrincipalClass: NSApplication
+        CFBundleURLTypes:
+          - CFBundleURLName: app.personalos.mac
+            CFBundleURLSchemes:
+              - personalos
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Personal OS se conecta a tu servidor cuando está en tu red local.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.personalos.mac
+        PRODUCT_NAME: Personal OS
+        PRODUCT_MODULE_NAME: PersonalOSMac
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        ENABLE_HARDENED_RUNTIME: NO
+        # com.apple.security.virtualization (Virtualization.framework). En CI se firma ad hoc a mano con este mismo archivo.
+        CODE_SIGN_ENTITLEMENTS: Config/PersonalOSMac.entitlements
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO

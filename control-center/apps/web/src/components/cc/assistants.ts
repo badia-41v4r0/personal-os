@@ -16,18 +16,18 @@ const main: Assistant = {
 const a = (key: string, name: string, hint: string, quick: Quick[]): Assistant => ({ key, name, hint, base: `/assistants/${key}`, quick, ...AVATAR[key] });
 
 const AVATAR: Record<string, { icon: LucideIcon; tono: string }> = {
-  agenda: { icon: CalendarCheck, tono: "bg-sky-500/15 text-sky-600 dark:text-sky-300" },
-  coach: { icon: Dumbbell, tono: "bg-orange-500/15 text-orange-600 dark:text-orange-300" },
-  salud: { icon: HeartPulse, tono: "bg-rose-500/15 text-rose-600 dark:text-rose-300" },
-  finanzas: { icon: Wallet, tono: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" },
-  carrera: { icon: BriefcaseBusiness, tono: "bg-amber-500/15 text-amber-600 dark:text-amber-300" },
-  tutor: { icon: GraduationCap, tono: "bg-violet-500/15 text-violet-600 dark:text-violet-300" },
-  objetivos: { icon: Target, tono: "bg-red-500/15 text-red-600 dark:text-red-300" },
-  estilo: { icon: Compass, tono: "bg-teal-500/15 text-teal-600 dark:text-teal-300" },
-  ocio: { icon: Clapperboard, tono: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300" },
-  compras: { icon: ShoppingCart, tono: "bg-lime-500/15 text-lime-700 dark:text-lime-300" },
-  conocimiento: { icon: Brain, tono: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300" },
-  constructor: { icon: Hammer, tono: "bg-slate-500/15 text-slate-700 dark:text-slate-200" },
+  agenda: { icon: CalendarCheck, tono: "bg-info-soft text-info" },
+  coach: { icon: Dumbbell, tono: "bg-warn-soft text-warn" },
+  salud: { icon: HeartPulse, tono: "bg-bad-soft text-bad" },
+  finanzas: { icon: Wallet, tono: "bg-acc-soft text-acc-ink" },
+  carrera: { icon: BriefcaseBusiness, tono: "bg-info-soft text-info" },
+  tutor: { icon: GraduationCap, tono: "bg-plum-soft text-plum" },
+  objetivos: { icon: Target, tono: "bg-acc-soft text-acc-ink" },
+  estilo: { icon: Compass, tono: "bg-info-soft text-info" },
+  ocio: { icon: Clapperboard, tono: "bg-plum-soft text-plum" },
+  compras: { icon: ShoppingCart, tono: "bg-warn-soft text-warn" },
+  conocimiento: { icon: Brain, tono: "bg-plum-soft text-plum" },
+  constructor: { icon: Hammer, tono: "bg-fill text-muted-foreground" },
 };
 
 const organizacion = a("agenda", "Organización", "Agenda y tareas", [

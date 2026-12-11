@@ -55,7 +55,7 @@ Copiar la carpeta entera (incluida `data/`), instalar requisitos y ejecutar `ins
 4. Abre Jarvis **desde ese icono** e inicia sesión. La sesión de la app es distinta a la de Safari.
 5. Avisos → «Activar avisos en este dispositivo» → permitir → «Enviar prueba».
 
-El aviso llega aunque el iPhone no esté en la tailnet; para abrir el panel, sí hace falta. Si dejan de llegar: Avisos muestra el último envío de cada dispositivo. Quita el dispositivo y actívalo de nuevo. Si el PC o el backend están caídos no hay push: para eso sigue el aviso por Telegram.
+El aviso llega aunque el iPhone no esté en la tailnet; para abrir el panel, sí hace falta. Si dejan de llegar: Avisos muestra el último envío de cada dispositivo. Quita el dispositivo y actívalo de nuevo. Si el PC o el backend están caídos no hay push: los avisos se quedan en la Bandeja hasta que vuelvan.
 
 Copia a guardar aparte: `data/control-center/vapid.pem`.
 

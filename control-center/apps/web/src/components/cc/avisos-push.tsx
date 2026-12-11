@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Send, Smartphone, Trash2 } from "lucide-react";
 import { Empty, ErrorState } from "@/components/cc/states";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, post } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
@@ -135,6 +136,10 @@ export function AvisosPush() {
                     {d.last_error ? "Último envío falló" : d.last_ok_at ? `Último envío ${timeAgo(d.last_ok_at)}` : "Sin envíos todavía"}
                   </div>
                 </div>
+                <label className="flex min-h-11 shrink-0 items-center gap-2 text-xs text-muted-foreground sm:min-h-8" title="Al tocar un aviso se abre la app nativa de Personal OS en vez del panel">
+                  Abrir en la app
+                  <Switch checked={d.abrir_app} onCheckedChange={(v) => act(() => api(`/push/subscriptions/${d.id}`, { method: "PATCH", body: JSON.stringify({ abrir_app: v }) }))} />
+                </label>
                 <Button variant="ghost" size="icon-sm" aria-label={`Quitar ${d.label || d.host}`} onClick={() => act(() => api(`/push/subscriptions/${d.id}`, { method: "DELETE" }))}>
                   <Trash2 />
                 </Button>

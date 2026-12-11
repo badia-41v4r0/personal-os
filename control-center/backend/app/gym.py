@@ -409,8 +409,6 @@ def overview(db: Session = Depends(get_db, scope="function")):
     hoy_s = hoy().isoformat()
     o["planificada"] = next((p for p in c["planificadas"] if p["fecha"] >= hoy_s and p["estado"] in ("aceptada", "pospuesta")), None)
     o["decisiones_pendientes"] = db.query(GymCoachDecision).filter(GymCoachDecision.status == "propuesta").count()
-    from .gym_plan import csv_telegram_pendientes
-    o["importaciones_pendientes"] = csv_telegram_pendientes(db)
     return o
 
 

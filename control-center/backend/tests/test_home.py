@@ -81,3 +81,22 @@ def test_integraciones_no_lee_secretos(client, auth, settings, monkeypatch):
     assert "NO-DEBE-SALIR" not in r.text
     estados = {i["nombre"]: i["estado"] for i in r.json()}
     assert estados["Zoho Mail"] == "conectada" and estados["Google Calendar"] == "sin_conectar" and estados["Hevy"] == "manual"
+
+
+def test_resumen_para_widgets(client, auth, monkeypatch, config_instancia):
+    from datetime import datetime
+
+    from app import resumen
+    ahora = datetime.now(home.TZ)
+    monkeypatch.setattr(home.agenda_mod, "calendario", lambda d: {"eventos": [
+        {"dia": ahora.date().isoformat(), "inicio": "00:00", "fin": "00:01", "titulo": "Ya pasó"},
+        {"dia": ahora.date().isoformat(), "inicio": "23:58", "fin": "23:59", "titulo": "Más tarde"}], "error": None})
+    monkeypatch.setattr(home.agenda_mod, "_cached", lambda k, fn, ttl=0: fn())
+    r = client.get("/api/v1/resumen", headers=auth).json()
+    assert r["fecha"] == ahora.date().isoformat() and set(r["avisos"]) == {"sin_leer", "por_decidir"}
+    if ahora.strftime("%H:%M") < "23:58":
+        assert [e["titulo"] for e in r["agenda"]["proximos"]] == ["Más tarde"]
+    assert "pendientes" in r["tareas"] and len(r["tareas"]["foco"]) <= resumen.MAX
+    (config_instancia / "modulos.json").write_text('{"activos": []}')  # apartados apagados: no aparecen
+    r = client.get("/api/v1/resumen", headers=auth).json()
+    assert "agenda" not in r and "estudios" not in r

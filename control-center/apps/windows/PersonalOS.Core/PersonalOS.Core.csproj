@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Biblioteca sin interfaz: cliente de la API de Personal OS (modelos, REST, WebSocket, enlaces).
+       Compila y se prueba en Linux; la app WinUI y, más adelante, el código del servidor viven a su lado. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PersonalOS.Core</RootNamespace>
+    <AssemblyName>PersonalOS.Core</AssemblyName>
+  </PropertyGroup>
+  <!-- Rama o etiqueta con la que se compila (la pone GitHub Actions): el modo servidor instala esa misma versión. -->
+  <ItemGroup Condition="'$(PosRef)' != ''">
+    <AssemblyMetadata Include="PosRef" Value="$(PosRef)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,95 @@
+name: Windows
+
+# Compila la app de Windows (control-center/apps/windows): pruebas de PersonalOS.Core y la app WinUI 3 sin empaquetar y
+# autocontenida para win-x64 y win-arm64. Deja un zip sin firmar por arquitectura como artefacto.
+# Para usarlo ver control-center/apps/windows/LEEME.md.
+
+on:
+  push:
+    paths:
+      - "control-center/apps/windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: control-center/apps/windows
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Versiones
+        run: dotnet --info
+
+      - name: Pruebas de PersonalOS.Core
+        run: dotnet test PersonalOS.Core.Tests/PersonalOS.Core.Tests.csproj -c Release
+
+      - name: Publicar win-x64
+        run: >
+          dotnet publish PersonalOS.App/PersonalOS.App.csproj -c Release -r win-x64 --self-contained true -p:PosRef=${{ github.ref_name }}
+          -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+          -o publish/win-x64 "-flp:logfile=build-win-x64.log;verbosity=normal"
+
+      - name: Publicar win-arm64
+        run: >
+          dotnet publish PersonalOS.App/PersonalOS.App.csproj -c Release -r win-arm64 --self-contained true -p:PosRef=${{ github.ref_name }}
+          -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+          -o publish/win-arm64 "-flp:logfile=build-win-arm64.log;verbosity=normal"
+
+      - name: Comprobar que sale PersonalOS.exe
+        run: |
+          foreach ($a in "x64", "arm64") {
+            $exe = "publish/win-$a/PersonalOS.exe"
+            if (-not (Test-Path $exe)) { throw "Falta $exe" }
+            Get-ChildItem "publish/win-$a" | Measure-Object -Property Length -Sum | ForEach-Object { "win-$a`: $($_.Count) archivos, $([math]::Round($_.Sum / 1MB)) MB" }
+          }
+
+      - name: Comprimir
+        run: |
+          Compress-Archive -Path "publish/win-x64/*" -DestinationPath PersonalOS-windows-x64.zip
+          Compress-Archive -Path "publish/win-arm64/*" -DestinationPath PersonalOS-windows-arm64.zip
+
+      - name: Subir PersonalOS-windows-x64
+        uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-windows-x64
+          path: control-center/apps/windows/PersonalOS-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Subir PersonalOS-windows-arm64
+        uses: actions/upload-artifact@v7
+        with:
+          name: PersonalOS-windows-arm64
+          path: control-center/apps/windows/PersonalOS-windows-arm64.zip
+          if-no-files-found: error
+
+      - name: Mostrar los errores de compilación
+        if: failure()
+        run: |
+          Get-ChildItem -Filter "build-*.log" | ForEach-Object {
+            "== $($_.Name)"
+            Select-String -Path $_.FullName -Pattern "error " | Select-Object -First 60 | ForEach-Object { $_.Line }
+          }
+
+      - name: Subir el registro de compilación si falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log-windows
+          path: control-center/apps/windows/build-*.log
+          if-no-files-found: ignore

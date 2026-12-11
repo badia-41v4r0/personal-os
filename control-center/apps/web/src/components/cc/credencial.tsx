@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { ErrorState } from "./states";
 
-export type Credenciales = Record<"CLAUDE_CODE_OAUTH_TOKEN" | "TELEGRAM_BOT_TOKEN" | "TELEGRAM_CHAT_ID", boolean>;
+export type Credenciales = Record<"CLAUDE_CODE_OAUTH_TOKEN", boolean>;
 
 /** Qué credenciales del .env están puestas (nunca su valor). */
 export const useCredenciales = () => useApi<Credenciales>("/instancia/credenciales");
